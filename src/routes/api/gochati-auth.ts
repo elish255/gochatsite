@@ -1,57 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-const SPRINGTECH_ENDPOINT = "https://sms.springtech.co.tz/api/v1/vendor/message/send";
+import { sendRegistrationSms } from "../../lib/server/registration-sms";
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
-}
-
-function normalizePhone(value: string): string | null {
-  const trimmed = value.trim();
-  if (/^\+[1-9]\d{7,14}$/.test(trimmed)) return trimmed;
-
-  const digits = trimmed.replace(/\D/g, "");
-  if (/^255[67]\d{8}$/.test(digits)) return `+${digits}`;
-  if (/^0[67]\d{8}$/.test(digits)) return `+255${digits.slice(1)}`;
-  if (/^[67]\d{8}$/.test(digits)) return `+255${digits}`;
-  return null;
-}
-
-async function sendRegistrationSms(phoneValue: string, username: string) {
-  const phone = normalizePhone(phoneValue);
-  const apiKey = process.env.SPRINGTECH_API_KEY || "";
-  const apiSecret = process.env.SPRINGTECH_API_SECRET || "";
-  const senderId = process.env.SPRINGTECH_SENDER_ID || "";
-
-  if (!phone) {
-    console.error("Registration SMS skipped: invalid phone number.");
-    return;
-  }
-  if (!apiKey || !apiSecret || !senderId) {
-    console.error("Registration SMS skipped: SpringTech configuration is missing.");
-    return;
-  }
-
-  const message = `HONGERA ${username} Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako sasa Uanze Kunufaika na Hii Fursa.`;
-
-  try {
-    const response = await fetch(SPRINGTECH_ENDPOINT, {
-      method: "POST",
-      headers: {
-        api_key: apiKey,
-        api_secret: apiSecret,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ senderId, messageType: "text", message, contacts: phone }),
-      signal: AbortSignal.timeout(8000),
-    });
-    const result = (await response.json().catch(() => null)) as { success?: boolean } | null;
-    if (!response.ok || result?.success !== true) {
-      console.error("SpringTech registration SMS rejected", response.status);
-    }
-  } catch (error) {
-    console.error("SpringTech registration SMS request failed", error);
-  }
 }
 
 /**
@@ -102,13 +53,13 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         // A malformed response must not trigger a registration SMS.
       }
       const signupData = asRecord(signupResult.data);
-      const signupMetadata = asRecord(signupInput.metadata);
+      const metadata = asRecord(signupInput.metadata);
       if (
         signupData.user &&
         typeof signupInput.username === "string" &&
-        typeof signupMetadata.phone === "string"
+        typeof metadata.phone === "string"
       ) {
-        await sendRegistrationSms(signupMetadata.phone, signupInput.username);
+        await sendRegistrationSms(metadata.phone, signupInput.username);
       }
     }
 
