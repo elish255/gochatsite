@@ -3,6 +3,7 @@ import { hasActivationAccess } from "@/lib/activation-policy";
 import { logoUrl } from "@/lib/gochati-media";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { platform } from "@/integrations/supabase/platform";
 import { Button } from "@/components/ui/button";
 import {
@@ -131,6 +132,7 @@ function UpgradePaymentPage({
 
   useEffect(() => {
     let active = true;
+    let priceChannel: ReturnType<typeof supabase.channel> | null = null;
 
     (async () => {
       const {
@@ -165,6 +167,32 @@ function UpgradePaymentPage({
       const globalPrice = Number(priceRow?.amount);
       if (override > 0) setAmount(override);
       else if (globalPrice > 0) setAmount(globalPrice);
+
+      if (paymentType === "vip" && !(override > 0)) {
+        priceChannel = supabase
+          .channel("gochati-vip-payment-price")
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "gochati_payment_prices",
+              filter: "purpose=eq.vip",
+            },
+            (payload) => {
+              const nextAmount = Number(payload.new["amount"]);
+              if (
+                active &&
+                Number.isInteger(nextAmount) &&
+                nextAmount >= 100 &&
+                nextAmount <= 10_000_000
+              ) {
+                setAmount(nextAmount);
+              }
+            },
+          )
+          .subscribe();
+      }
 
       if (error || !data) {
         setBlocked(true);
@@ -275,6 +303,7 @@ function UpgradePaymentPage({
 
     return () => {
       active = false;
+      if (priceChannel) void supabase.removeChannel(priceChannel);
     };
   }, [nav, paymentType]);
 

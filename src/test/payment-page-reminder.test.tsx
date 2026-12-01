@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/payment";
@@ -10,14 +10,22 @@ const mocks = vi.hoisted(() => ({
     is_premium: false,
     is_vip: false,
     vip_tax_paid: false,
+    activation_paid: true,
+    payments_enabled: true,
+    vip_amount_override: null as number | null,
   },
+  price: { amount: 35500 },
+  priceChange: null as ((payload: { new: { amount: number } }) => void) | null,
   navigate: vi.fn(),
 }));
 
 type MockQuery = {
   select: (...args: unknown[]) => MockQuery;
   eq: (...args: unknown[]) => MockQuery;
-  maybeSingle: () => Promise<{ data: typeof mocks.profile; error: null }>;
+  maybeSingle: () => Promise<{
+    data: typeof mocks.profile | typeof mocks.price;
+    error: null;
+  }>;
 };
 
 vi.mock("@tanstack/react-router", () => ({
@@ -25,16 +33,35 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));
 
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    channel: () => {
+      const channel = {
+        on: (_event: unknown, _filter: unknown, callback: unknown) => {
+          mocks.priceChange = callback as typeof mocks.priceChange;
+          return channel;
+        },
+        subscribe: () => channel,
+      };
+      return channel;
+    },
+    removeChannel: vi.fn(),
+  },
+}));
+
 vi.mock("@/integrations/supabase/platform", () => ({
   platform: {
     auth: {
       getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }),
     },
-    from: () => {
+    from: (table: string) => {
       const query: MockQuery = {
         select: () => query,
         eq: () => query,
-        maybeSingle: async () => ({ data: { ...mocks.profile }, error: null }),
+        maybeSingle: async () => ({
+          data: table === "gochati_payment_prices" ? { ...mocks.price } : { ...mocks.profile },
+          error: null,
+        }),
       };
       return query;
     },
@@ -51,7 +78,12 @@ beforeEach(() => {
     is_premium: false,
     is_vip: false,
     vip_tax_paid: false,
+    activation_paid: true,
+    payments_enabled: true,
+    vip_amount_override: null,
   });
+  mocks.price = { amount: 35500 };
+  mocks.priceChange = null;
   mocks.navigate.mockReset();
 });
 
@@ -71,5 +103,25 @@ describe("payment balance reminder", () => {
     const reminder = await screen.findByText(reminderText);
     expect(reminder).toHaveClass("text-destructive");
     expect(screen.getByRole("button", { name: /LIPA/ })).toBeInTheDocument();
+  });
+
+  it("updates the VIP amount on an already-open payment page", async () => {
+    Object.assign(mocks.profile, { is_premium: true });
+    window.history.pushState({}, "", "/payment?type=vip");
+
+    render(<Page />);
+
+    expect(
+      await screen.findByRole("button", { name: "LIPA SASA — TZS 35,500" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(mocks.priceChange).toBeTypeOf("function"));
+
+    act(() => {
+      mocks.priceChange?.({ new: { amount: 49500 } });
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "LIPA SASA — TZS 49,500" }),
+    ).toBeInTheDocument();
   });
 });
