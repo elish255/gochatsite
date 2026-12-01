@@ -1,4 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { sendRegistrationSms } from "../../lib/server/registration-sms";
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
 
 /**
  * Supabase Edge Function proxy. This route intentionally contains no Netlify
@@ -24,16 +29,46 @@ export const Route = createFileRoute("/api/gochati-auth")({
         }
 
         try {
-          const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/gochati-auth`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: anonKey,
-              Authorization: request.headers.get("Authorization") || `Bearer ${anonKey}`,
+          const requestBody = await request.text();
+          let signupInput: Record<string, unknown> = {};
+          try {
+            signupInput = asRecord(JSON.parse(requestBody));
+          } catch {
+            // The Supabase function will return its normal request validation error.
+          }
+
+          const response = await fetch(
+            `${supabaseUrl.replace(/\/$/, "")}/functions/v1/gochati-auth`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                apikey: anonKey,
+                Authorization: request.headers.get("Authorization") || `Bearer ${anonKey}`,
+              },
+              body: requestBody,
             },
-            body: await request.text(),
-          });
+          );
           const body = await response.text();
+
+          if (response.ok && signupInput.action === "register") {
+            let signupResult: Record<string, unknown> = {};
+            try {
+              signupResult = asRecord(JSON.parse(body));
+            } catch {
+              // A malformed response must not trigger a registration SMS.
+            }
+            const signupData = asRecord(signupResult.data);
+            const metadata = asRecord(signupInput.metadata);
+            if (
+              signupData.user &&
+              typeof signupInput.username === "string" &&
+              typeof metadata.phone === "string"
+            ) {
+              await sendRegistrationSms(metadata.phone, signupInput.username);
+            }
+          }
+
           return new Response(body, {
             status: response.status,
             headers: { "Content-Type": response.headers.get("Content-Type") || "application/json" },
