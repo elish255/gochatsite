@@ -5,6 +5,7 @@ import { chatExchangePrice } from "@/lib/chat-exchange-prices";
 import { UserGreeting } from "./UserGreeting";
 import { HomeVisitorCard } from "./HomeVisitorCard";
 import { WithdrawalUpgradeReminder } from "./WithdrawalUpgradeReminder";
+import { UserAnnouncementPopup } from "./UserAnnouncementPopup";
 import { platform } from "@/integrations/supabase/platform";
 import { supabase } from "@/integrations/supabase/client";
 import { jsx as reactJsx, jsxs as reactJsxs, Fragment } from "react/jsx-runtime";
@@ -821,6 +822,9 @@ function de() {
     [P, F] = (0, l.useState)(null),
     [V, H] = (0, l.useState)(`desktop`),
     [accountActive, setAccountActive] = (0, l.useState)(false),
+    [chatEnabled, setChatEnabled] = (0, l.useState)(true),
+    [callsEnabled, setCallsEnabled] = (0, l.useState)(true),
+    [referralsEnabled, setReferralsEnabled] = (0, l.useState)(true),
     [accountSignedIn, setAccountSignedIn] = (0, l.useState)(false),
     [accountReady, setAccountReady] = (0, l.useState)(false),
     [isPremium, setIsPremium] = (0, l.useState)(false),
@@ -829,6 +833,7 @@ function de() {
     [referralCode, setReferralCode] = (0, l.useState)(""),
     [notifications, setNotifications] = (0, l.useState)([]),
     [bannerNotification, setBannerNotification] = (0, l.useState)(null),
+    [announcementNotification, setAnnouncementNotification] = (0, l.useState)(null),
     [notificationOpen, setNotificationOpen] = (0, l.useState)(false);
   const [visitorList, setVisitorList] = (0, l.useState)(() => re.map((person, index) => ({ ...person, online: index % 4 !== 0 })));
   const onlineVisitorCount = visitorList.reduce((count, person) => count + Number(person.online), 0);
@@ -847,7 +852,17 @@ function de() {
           const index = next.findIndex((person) => person.id === selected.id);
           next[index] = { ...selected, online: !selected.online };
         }
-        return next;
+        const previousOnlineIds = current.filter((person) => person.online).map((person) => person.id);
+        const onlineVisitors = next.filter((person) => person.online);
+        const offlineVisitors = next.filter((person) => !person.online);
+        for (let index = onlineVisitors.length - 1; index > 0; index -= 1) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [onlineVisitors[index], onlineVisitors[swapIndex]] = [onlineVisitors[swapIndex], onlineVisitors[index]];
+        }
+        if (onlineVisitors.length > 1 && onlineVisitors.every((person, index) => person.id === previousOnlineIds[index])) {
+          onlineVisitors.push(onlineVisitors.shift());
+        }
+        return [...onlineVisitors, ...offlineVisitors];
       });
     }, 12000);
     return () => window.clearInterval(presenceTimer);
@@ -872,14 +887,24 @@ function de() {
           window.clearTimeout(timeoutId);
           const user = authResult?.data?.user;
           if (!user) {
-            if (mounted) { setAccountSignedIn(false); setAccountActive(false); setAccountReady(true); }
+            if (mounted) {
+              setAccountSignedIn(false);
+              setAccountActive(false);
+              setChatEnabled(true);
+              setCallsEnabled(true);
+              setReferralsEnabled(true);
+              setAccountReady(true);
+            }
             return;
           }
           if (mounted) { setAccountSignedIn(true); setAccountReady(true); }
-          const { data, error } = await platform.from("gochati_users").select("id,balance,account_status,activation_paid,is_premium,is_vip,username,referral_count").eq("id", user.id).maybeSingle();
+          const { data, error } = await platform.from("gochati_users").select("id,balance,account_status,activation_paid,is_premium,is_vip,username,referral_count,chat_enabled,calls_enabled,referrals_enabled").eq("id", user.id).maybeSingle();
           if (!mounted || error) return;
           setReferralCode(data?.username || "");
           setReferralCount(Number(data?.referral_count || 0));
+          setChatEnabled(data?.chat_enabled !== false);
+          setCallsEnabled(data?.calls_enabled !== false);
+          setReferralsEnabled(data?.referrals_enabled !== false);
           setAccountActive(hasActivationAccess(data));
           setIsPremium(Boolean(data?.is_premium || data?.is_vip));
           setIsVip(Boolean(data?.is_vip));
@@ -949,19 +974,23 @@ function de() {
     const loadNotifications = async () => {
       const { data: { user } } = await platform.auth.getUser();
       if (!user) return;
-      const { data } = await platform.from("gochati_notifications").select("id,message,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
+      const { data } = await platform.from("gochati_notifications").select("id,title,message,payment_amount,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
       if (!mounted || !data) return;
       setNotifications(data);
-      setBannerNotification(data[0] && !data[0].read_at ? data[0] : null);
+      const latestUnread = data.find((item) => !item.read_at) || null;
+      setAnnouncementNotification(latestUnread?.title ? latestUnread : null);
+      setBannerNotification(latestUnread && !latestUnread.title ? latestUnread : null);
     };
     void loadNotifications();
     timer = setInterval(() => void loadNotifications(), 20000);
     return () => { mounted = false; clearInterval(timer); };
   }, []);
   const dismissNotification = async (id) => {
-    await platform.from("gochati_notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
-    setNotifications((items) => items.map((item) => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
+    const readAt = new Date().toISOString();
+    await platform.from("gochati_notifications").update({ read_at: readAt }).eq("id", id);
+    setNotifications((items) => items.map((item) => item.id === id ? { ...item, read_at: readAt } : item));
     setBannerNotification((current) => current?.id === id ? null : current);
+    setAnnouncementNotification((current) => current?.id === id ? null : current);
   };
   let U = (0, l.useCallback)((savedBalance, amount) => {
       const nextBalance = Number(savedBalance);
@@ -971,14 +1000,11 @@ function de() {
       setTimeout(() => h(null), 5000);
     }, []),
     J = (e) => {
-      if (!accountReady) return;
       if (!e.online) {
-        (y(
-          `${e.name} hayupo Online. Huwezi kuchati naye sasa.`,
-        ),
-          setTimeout(() => y(null), 4e3));
+        y(`${e.name} hayupo Online. Huwezi kuchati naye sasa.`);
         return;
       }
+      if (!accountReady) return;
       s(e);
     },
     Y = async () => {
@@ -1033,8 +1059,25 @@ function de() {
         }),
       _ &&
         (0, K.jsx)(`div`, {
-          className: `fixed bottom-4 left-1/2 z-[95] w-[92%] max-w-sm -translate-x-1/2 rounded-xl bg-foreground px-4 py-3 text-center text-xs font-semibold text-background shadow-xl`,
-          children: _,
+          className: `fixed inset-0 z-[110] grid place-items-center bg-overlay/70 p-4 backdrop-blur-sm`,
+          onMouseDown: (event) => { if (event.target === event.currentTarget) y(null); },
+          children: (0, K.jsxs)(`section`, {
+            role: `alertdialog`,
+            "aria-modal": true,
+            "aria-labelledby": `offline-popup-title`,
+            className: `w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-2xl`,
+            children: [
+              (0, K.jsxs)(`div`, {
+                className: `flex items-start justify-between gap-4`,
+                children: [
+                  (0, K.jsx)(`h2`, { id: `offline-popup-title`, className: `text-lg font-bold`, children: `Mgeni hayupo online` }),
+                  (0, K.jsx)(`button`, { type: `button`, onClick: () => y(null), className: `rounded-lg p-1 text-muted-foreground hover:bg-secondary`, "aria-label": `Funga`, children: (0, K.jsx)(j, { className: `size-5` }) }),
+                ],
+              }),
+              (0, K.jsx)(`p`, { className: `mt-3 text-sm leading-relaxed text-muted-foreground`, children: _ }),
+              (0, K.jsx)(`button`, { type: `button`, onClick: () => y(null), className: `mt-5 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground`, children: `Sawa` }),
+            ],
+          }),
         }),
       (0, K.jsxs)(`div`, {
         className: `mx-auto max-w-6xl px-4 pb-8`,
@@ -1107,7 +1150,7 @@ function de() {
               }),
             ],
           }),
-          (0, K.jsxs)(`section`, {
+          !accountSignedIn && (0, K.jsxs)(`section`, {
             className: `home-intro mt-4 p-5 sm:p-6`,
             children: [
               (0, K.jsx)(`p`, { className: `home-eyebrow`, children: `ANZA NA GOCHATI` }),
@@ -1141,6 +1184,10 @@ function de() {
               (0, K.jsx)(`p`, { className: `flex-1 text-sm font-semibold`, children: bannerNotification.message }),
               (0, K.jsx)(`button`, { onClick: () => void dismissNotification(bannerNotification.id), className: `rounded-lg p-1 text-muted-foreground`, "aria-label": `Funga notification`, children: (0, K.jsx)(j, { className: `size-4` }) }),
             ],
+          }),
+          announcementNotification && (0, K.jsx)(UserAnnouncementPopup, {
+            notification: announcementNotification,
+            onDismiss: dismissNotification,
           }),
           (0, K.jsxs)(`section`, {
             className: `mt-4 grid grid-cols-3 gap-2 sm:gap-3`,
@@ -1220,6 +1267,8 @@ function de() {
                     HomeVisitorCard,
                     {
                       person,
+                      chatEnabled,
+                      callsEnabled,
                       onChat: () => J(person),
                       onCall: (kind) => u({ person, kind }),
                     },
@@ -1229,7 +1278,7 @@ function de() {
               }),
             ],
           }),
-          accountSignedIn && referralCode && (0, K.jsxs)(`section`, {
+          accountSignedIn && referralCode && referralsEnabled && (0, K.jsxs)(`section`, {
             className: `mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm`,
             children: [
               (0, K.jsxs)(`div`, {
