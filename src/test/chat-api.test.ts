@@ -238,6 +238,40 @@ it.each([
   },
 );
 
+it("instructs the model on clear Swahili, emotions and practical help", async () => {
+  await invoke(input);
+  const instructions = mocks.generateText.mock.calls[0]?.[0].instructions as string;
+  expect(instructions).toContain("simple, clear, grammatically correct everyday Tanzanian Swahili");
+  expect(instructions).toContain("Ujerumani");
+  expect(instructions).toContain("Read the emotion behind every message");
+  expect(instructions).toContain("Mimi leo sijala");
+});
+
+it.each([
+  {
+    message: "Mimi leo sijala unanisaidiaje",
+    match: /Pole sana/i,
+    also: /kula|chakula|uji|kibarua/i,
+  },
+  { message: "Unatoka wapi?", match: /Ujerumani/, also: /Tanzania|wapi|mkoa/i },
+  { message: "Hahaha umenichekesha", match: /Haha|Hehe/i, also: /cheka|mcheshi|utani|furaha/i },
+  { message: "Leo nina huzuni sana", match: /Pole/i, also: /sikiliza|kimetokea|kimekuhuzunisha/i },
+  { message: "Sina kazi kabisa", match: /Pole|Naelewa/i, also: /kazi|vibarua|biashara/i },
+])("responds realistically in Swahili fallback: $message", async ({ message, match, also }) => {
+  mocks.generateText.mockRejectedValueOnce(new Error("provider failure"));
+  const result = await invoke({
+    ...input,
+    messages: [
+      { role: "assistant", content: "Habari yako?" },
+      { role: "user", content: message },
+    ],
+  });
+  const reply = (result.body as { reply: string }).reply;
+  expect(result.statusCode).toBe(200);
+  expect(reply).toMatch(match);
+  expect(reply).toMatch(also);
+});
+
 it("recognizes a Swahili answer to a greeting in its fallback", async () => {
   mocks.generateText.mockRejectedValueOnce(new Error("provider failure"));
 

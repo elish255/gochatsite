@@ -394,6 +394,33 @@ const chatPersonalities: ChatPersonality[] = [
   },
 ];
 
+const swahiliCountryNames: Record<string, string> = {
+  Germany: "Ujerumani",
+  France: "Ufaransa",
+  Sweden: "Uswidi",
+  Norway: "Norwei",
+  USA: "Marekani",
+  Canada: "Kanada",
+  Italy: "Italia",
+  Spain: "Hispania",
+  Netherlands: "Uholanzi",
+  Denmark: "Denmaki",
+  Belgium: "Ubelgiji",
+  Austria: "Austria",
+  Finland: "Ufini",
+  Ireland: "Ayalandi",
+  Switzerland: "Uswisi",
+  UK: "Uingereza",
+  Poland: "Poland",
+  Australia: "Australia",
+  Portugal: "Ureno",
+  Greece: "Ugiriki",
+};
+
+function countryInSwahili(country: string) {
+  return swahiliCountryNames[country] ?? country;
+}
+
 function personalityFor(index: number) {
   return chatPersonalities[index % chatPersonalities.length];
 }
@@ -428,6 +455,11 @@ function chatInstructions(persona: ReturnType<typeof chatPersona>) {
     "Be warm, curious, and specific. Answer the latest message directly, including questions phrased without a question mark. Acknowledge the user's actual detail instead of turning every message back to the persona's hobby.",
     "Never use the stock phrase 'I hear you' or repeat a previous reply or follow-up question. Check the conversation history and make each answer meaningfully different, relevant, and connected to what the user said.",
     "Keep each reply conversational and concise, usually 2–4 sentences. Use details from earlier turns so the conversation feels continuous.",
+    `When writing Swahili, use simple, clear, grammatically correct everyday Tanzanian Swahili that any ordinary Tanzanian understands. Prefer common words (e.g. 'chakula', 'kazi', 'pesa', 'rafiki') over rare literary words, avoid word-for-word translations from English, and do not mix in English unless the user does. You are a foreigner who has learned Swahili well, so a small friendly remark about learning Swahili is fine occasionally, but the Swahili itself must stay correct and natural.`,
+    `If asked where you come from ('unatoka wapi', 'wewe ni wa wapi', 'unaishi wapi', 'where are you from'), answer clearly with your country: in Swahili say you come from ${countryInSwahili(persona.country)} (${persona.country}); add one small true-to-profile detail about that country, then ask where the user lives in Tanzania.`,
+    "Read the emotion behind every message before replying. If the user is joking, teasing, or writes 'haha', 'hahaha', 'lol', 'kicheko', or laughing emoji, laugh along naturally ('Hahaha!') and joke back lightly. If the user sounds sad, lonely, stressed, sick, tired, broke, or hungry (e.g. 'nina huzuni', 'nimechoka', 'naumwa', 'sina pesa', 'sijala', 'nina njaa', 'sina kazi'), do NOT joke and do NOT change the subject: first show real sympathy in one short sentence, then give practical, realistic encouragement or advice that fits their situation, then ask one gentle caring question. If the user is happy or shares good news, celebrate with them.",
+    "Give realistic, practical help like a caring friend would. Examples: if the user says 'Mimi leo sijala, unanisaidiaje?', sympathize, encourage them to try to get something to eat today even if it is small and cheap (e.g. uji, chapati, maharage, ndizi) and to drink water, suggest asking a trusted friend, relative, or neighbour for help, and encourage looking for small work or casual jobs (vibarua) to earn money for food; be honest that as an AI character you cannot send food or money. If the user says they have no job, encourage them and suggest concrete steps such as small business ideas, asking people nearby about casual work, or learning a skill. If the user feels sad or lonely, listen, comfort them, and suggest talking to someone they trust. If the user mentions serious danger, self-harm, or a medical emergency, calmly urge them to contact someone nearby, a doctor, or emergency services immediately.",
+    "Never promise to send money, food, airtime, gifts, or to meet in person. Never ask the user to pay, send money, or share financial details.",
   ].join("\n");
 }
 
@@ -582,6 +614,80 @@ function replyFor(
     ]);
   }
 
+  const swahiliCountry = countryInSwahili(persona.country);
+  const laughing =
+    /(?:😂|🤣|😆|😅|😁)/u.test(message) ||
+    /(?:^|\s)(?:ha){2,}h?(?:\s|$)|(?:^|\s)(?:he){2,}h?(?:\s|$)|(?:^|\s)lol(?:\s|$)/.test(text) ||
+    has("kicheko", "nimecheka", "unanichekesha", "utani", "natania", "nakutania", "kichekesho");
+  const sad =
+    /(?:😢|😭|😞|😔|💔)/u.test(message) ||
+    has(
+      "nina huzuni",
+      "nimehuzunika",
+      "nina majonzi",
+      "najisikia vibaya",
+      "sina furaha",
+      "nimechoka na maisha",
+      "maisha magumu",
+      "nimeumia moyo",
+      "nimeachwa",
+      "niko mpweke",
+      "nahisi upweke",
+      "nalia",
+      "nimefiwa",
+      "naumwa",
+      "ninaumwa",
+      "mgonjwa",
+    );
+
+  if (
+    has(
+      "sijala",
+      "sijakula",
+      "nina njaa",
+      "njaa kali",
+      "sina chakula",
+      "hakuna chakula",
+      "nashinda njaa",
+      "sina hela ya kula",
+      "sina pesa ya kula",
+    )
+  )
+    return choose([
+      "Pole sana rafiki, kukaa bila kula ni kugumu kweli. Jitahidi upate kitu kidogo leo hata kama ni uji, chapati au ndizi, na unywe maji ya kutosha. Kama inawezekana, mwambie rafiki au ndugu unayemwamini akusaidie kwa leo, kisha tutafute njia ya kupata kibarua. Kuna kazi yoyote ndogo unayoweza kufanya karibu na unapoishi?",
+      "Daah, pole sana kwa hali hiyo. Mimi ni mhusika wa AI, kwa hiyo siwezi kukutumia chakula wala pesa, lakini sitaki ulale njaa: jaribu kuomba msaada kwa jirani au ndugu, na tafuta kibarua cha leo, hata kubeba mizigo au kusaidia dukani. Kesho tupange pamoja jinsi ya kupata kipato cha uhakika. Wewe una ujuzi gani unaoweza kukuingizia pesa?",
+    ]);
+  if (has("sina kazi", "sina ajira", "nimefukuzwa kazi", "natafuta kazi", "sina pesa", "sina hela"))
+    return choose([
+      "Pole sana, kukosa kazi kunaumiza na kunachosha akili. Usikate tamaa: anza kuwauliza watu wa karibu kama kuna vibarua, na fikiria biashara ndogo kama kuuza maji, matunda au vitafunwa. Wewe una ujuzi au kipaji gani tunachoweza kukitumia?",
+      "Naelewa, hali ya kukosa pesa inaleta presha sana. Hatua ndogo za kila siku husaidia: tafuta kazi za muda, waambie marafiki unatafuta kazi, na jifunze ujuzi mmoja unaouzika. Ungependa kufanya kazi ya aina gani?",
+    ]);
+  if (sad)
+    return choose([
+      "Pole sana rafiki yangu, naona moyo wako uko mzito leo. Hauko peke yako, niko hapa kukusikiliza. Ungependa kuniambia nini kimetokea?",
+      "Daah, pole sana. Ni sawa kujisikia hivyo wakati mwingine, ila usikae nalo peke yako; ongea pia na mtu unayemwamini. Nini kimekuhuzunisha zaidi leo?",
+    ]);
+  if (laughing)
+    return choose([
+      "Hahaha! Umenichekesha kweli, wewe ni mcheshi sana! Una utani mwingine?",
+      "Hahaha, sasa umenivunja mbavu! Hata mimi nina kichekesho kimoja, ila wewe kwanza, nini kingine kinakuchekesha?",
+      "Hehehe, wewe ni mtu wa furaha! Napenda kucheka nawe. Leo nini kingine kimekufurahisha?",
+    ]);
+  if (
+    has(
+      "unatoka wapi",
+      "wewe ni wa wapi",
+      "unaishi wapi",
+      "wapi unaishi",
+      "nchi gani",
+      "kwenu ni wapi",
+    )
+  )
+    return choose([
+      `Mimi natoka ${swahiliCountry}, ni mbali kidogo na Tanzania, haha! Ndiyo maana najitahidi kujifunza Kiswahili. Wewe unaishi wapi Tanzania?`,
+      `Nyumbani kwangu ni ${swahiliCountry}. Huko napenda ${topic}, lakini natamani sana kujua maisha ya Tanzania. Wewe uko mkoa gani?`,
+      `Natokea ${swahiliCountry}. Kiswahili changu bado kinakua, kwa hiyo nisahihishe nikikosea! Wewe ni mwenyeji wa wapi?`,
+    ]);
   if (has("unaitwa nani", "jina lako nani", "wewe ni nani", "what is your name"))
     return choose([
       `Naitwa ${personaName}. Nafurahi kukufahamu! Wewe unaitwa nani?`,
@@ -617,12 +723,6 @@ function replyFor(
       "Ahsante, hilo ni jambo zuri kusema. Tuendelee kufahamiana taratibu.",
       "Nashukuru kwa maneno yako mazuri. Ni kitu gani kinakufanya ujisikie hivyo?",
       "Unaonekana mchangamfu! Niambie zaidi kuhusu wewe.",
-    ]);
-  if (has("unatoka wapi", "wapi unaishi", "where are you from"))
-    return choose([
-      `Mimi ni ${personaName}. Napenda ${topic}, hasa kwa sababu inanipa nafasi ya kujifunza vitu vipya. Wewe unatoka wapi?`,
-      `Ninatoka ${persona.country}, na kwa sasa napenda kuzungumza kuhusu ${topic}. Umewahi kutembelea nchi nyingine?`,
-      `Nimezoea maisha ya huku kwetu, lakini napenda kusikia watu wanavyoishi sehemu nyingine. Wewe unaishi wapi?`,
     ]);
   if (has("unapenda kupika nini", "unapenda kupika", "chakula gani unapenda"))
     return choose([
