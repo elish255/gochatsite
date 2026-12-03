@@ -5,6 +5,7 @@ import { chatExchangePrice } from "@/lib/chat-exchange-prices";
 import { UserGreeting } from "./UserGreeting";
 import { HomeVisitorCard } from "./HomeVisitorCard";
 import { WithdrawalUpgradeReminder } from "./WithdrawalUpgradeReminder";
+import { HomeMediaSlideshow } from "./HomeMediaSlideshow";
 import { UserAnnouncementPopup } from "./UserAnnouncementPopup";
 import { platform } from "@/integrations/supabase/platform";
 import { supabase } from "@/integrations/supabase/client";
@@ -1189,7 +1190,7 @@ function de() {
             notification: announcementNotification,
             onDismiss: dismissNotification,
           }),
-          (0, K.jsxs)(`section`, {
+          accountReady && !accountActive ? (0, K.jsx)(HomeMediaSlideshow, {}) : (0, K.jsxs)(`section`, {
             className: `mt-4 grid grid-cols-3 gap-2 sm:gap-3`,
             children: [
               (0, K.jsx)($, {

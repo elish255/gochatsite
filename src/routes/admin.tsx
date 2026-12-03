@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { AdminSms } from "@/components/gochati/AdminSms";
 import { AdminPaymentPrices } from "@/components/gochati/AdminPaymentPrices";
+import { AdminHomeMedia } from "@/components/gochati/AdminHomeMedia";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { platform } from "@/integrations/supabase/platform";
@@ -44,6 +45,7 @@ import {
   Bell,
   MessageSquare,
   Wallet,
+  Images,
   LogOut,
   ArrowUpRight,
   Eye,
@@ -673,6 +675,7 @@ function AdminPage() {
           { id: "phone-bans", label: "Namba zilizozuiwa", icon: Ban },
           { id: "payments", label: "Malipo", icon: CreditCard },
           { id: "payment-numbers", label: "Lipa Namba", icon: Smartphone },
+          { id: "home-media", label: "Media ya nyumbani", icon: Images },
           { id: "stats", label: "Analytics", icon: BarChart3 },
           { id: "sessions", label: "Online sessions", icon: Radio },
           { id: "guests", label: "Wageni", icon: UserRound },
@@ -800,7 +803,9 @@ function AdminPage() {
                                   ? "Matangazo na push"
                                   : section === "payment-numbers"
                                     ? "Lipa Namba"
-                                    : "Maombi ya withdrawal"}
+                                    : section === "home-media"
+                                      ? "Media ya nyumbani"
+                                      : "Maombi ya withdrawal"}
               </h1>
               <p className="text-sm text-muted-foreground mt-2">
                 {section === "dashboard"
@@ -839,6 +844,7 @@ function AdminPage() {
               {(section === "stats" || section === "sessions" || section === "guests" || section === "announcements" || section === "payment-numbers") && user?.id && (
                 <AdminDataPanels section={section} adminId={user.id} users={rows} payments={payments} />
               )}
+              {section === "home-media" && <AdminHomeMedia />}
               {section === "sms" && (
                 <>
                   {smsRecipient && (
