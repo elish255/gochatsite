@@ -311,12 +311,13 @@ function oe({ person: e, onClose: t, onPaid: n, active = false, guest = false })
           requestRef.current = null;
           d(false);
           if (sentCount >= FREE_MESSAGES_BEFORE_ACTIVATION) setGuestSignupOpen(true);
-        }, 300);
+        }, 2000 + Math.random() * 1000);
         return;
       }
   try {
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !session?.access_token) throw new Error(`Tafadhali ingia tena kwenye akaunti yako.`);
+  const replyStartedAt = Date.now();
   const response = await fetch(`/api/gochati-chat`, {
   method: `POST`, credentials: `same-origin`,
   headers: {
@@ -335,6 +336,9 @@ function oe({ person: e, onClose: t, onPaid: n, active = false, guest = false })
           return;
         }
         if (!response.ok || !result.reply) throw new Error(result.message || `Jibu halijapatikana. Jaribu tena.`);
+        const remainingTypingMs = 2000 + Math.random() * 1000 - (Date.now() - replyStartedAt);
+        if (remainingTypingMs > 0) await new Promise((resolve) => window.setTimeout(resolve, remainingTypingMs));
+        if (controller.signal.aborted || !mountedRef.current) return;
         if (mountedRef.current) {
           o((items) => [...items, { id: crypto.randomUUID(), from: `them`, text: result.reply }]);
           if (active) {
@@ -1155,7 +1159,7 @@ function de() {
             className: `home-intro mt-4 p-5 sm:p-6`,
             children: [
               (0, K.jsx)(`p`, { className: `home-eyebrow`, children: `ANZA NA GOCHATI` }),
-              (0, K.jsx)(`h2`, { className: `mt-2 text-2xl font-black leading-tight sm:text-3xl`, children: `Gumza, jifunze, na upate kipato.` }),
+              (0, K.jsx)(`h2`, { className: `mt-2 text-2xl font-black leading-tight sm:text-3xl`, children: `Chati, jifunze, na upate kipato.` }),
               (0, K.jsx)(`p`, { className: `mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base`, children: `Shiriki mazungumzo na watu kutoka duniani kote, jifunze lugha na tamaduni, na upate malipo kwa muda wako.` }),
             ],
           }),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import useSWR from "swr";
 import { fetchHomeMedia, getHomeMediaUrl, HOME_MEDIA_KEY } from "@/lib/gochati-home-media";
 import { HOME_MEDIA_IMAGE_DURATION_MS, nextHomeMediaIndex } from "@/lib/home-media-rotation";
@@ -25,6 +25,14 @@ export function HomeMediaSlideshow() {
   if (!current) return null;
 
   const advance = () => setIndex((value) => nextHomeMediaIndex(value, items.length));
+  const playWithFallback = (event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    // Browsers block autoplay with sound until the visitor interacts; fall back to muted so the rotation keeps moving.
+    video.play().catch(() => {
+      video.muted = true;
+      void video.play().catch(() => {});
+    });
+  };
   const src = getHomeMediaUrl(current.storage_path);
   const label = `Tangazo ${position + 1} kati ya ${items.length}`;
 
@@ -41,10 +49,11 @@ export function HomeMediaSlideshow() {
             src={src}
             className="size-full object-cover"
             autoPlay
-            muted
+            controls
             playsInline
             preload="auto"
             loop={!hasMany}
+            onCanPlay={playWithFallback}
             onEnded={advance}
             onError={advance}
             aria-label={label}
