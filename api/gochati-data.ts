@@ -41,6 +41,21 @@ const adminClient = createClient(supabaseUrl, serviceKey, {
 
 const SPRINGTECH_ENDPOINT = "https://sms.springtech.co.tz/api/v1/vendor/message/send";
 
+const HOME_MEDIA_BUCKET = "gochati-home-media";
+const HOME_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
+const HOME_MEDIA_TYPES: Record<string, { kind: "image" | "video"; extension: string }> = {
+  "image/jpeg": { kind: "image", extension: "jpg" },
+  "image/png": { kind: "image", extension: "png" },
+  "image/webp": { kind: "image", extension: "webp" },
+  "image/gif": { kind: "image", extension: "gif" },
+  "video/mp4": { kind: "video", extension: "mp4" },
+  "video/webm": { kind: "video", extension: "webm" },
+  "video/quicktime": { kind: "video", extension: "mov" },
+};
+const HOME_MEDIA_PATH =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif|mp4|webm|mov)$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function normalizeTanzaniaPhone(value: string): string | null {
   const digits = value.replace(/\D/g, "");
   if (/^255[67]\d{8}$/.test(digits)) return `+${digits}`;
@@ -359,6 +374,69 @@ export default async function handler(req: Request, res: Response) {
         .single();
       if (error) throw error;
       return res.status(200).json({ data });
+    }
+
+    if (body.table === "gochati_home_media") {
+      if (!isAdmin) {
+        return sendError(res, 403, "Admin pekee ndiye anaruhusiwa kubadilisha media ya nyumbani.");
+      }
+      const payload = body.payload || {};
+      const filters = body.filters || {};
+
+      if (body.operation === "create_upload") {
+        const config = HOME_MEDIA_TYPES[String(payload.contentType)];
+        const size = Number(payload.size);
+        if (!config || !Number.isInteger(size) || size <= 0 || size > HOME_MEDIA_MAX_BYTES) {
+          return sendError(res, 400, "Faili si sahihi. Pakia picha au video isiyozidi 50MB.");
+        }
+        const path = `${crypto.randomUUID()}.${config.extension}`;
+        const { data, error } = await adminClient.storage
+          .from(HOME_MEDIA_BUCKET)
+          .createSignedUploadUrl(path);
+        if (error) throw error;
+        return res.status(200).json({
+          data: { path: data.path, token: data.token, kind: config.kind },
+        });
+      }
+
+      if (body.operation === "insert") {
+        const storagePath = String(payload.storage_path || "");
+        const extension = storagePath.split(".").pop() || "";
+        const config = Object.values(HOME_MEDIA_TYPES).find((type) => type.extension === extension);
+        if (!HOME_MEDIA_PATH.test(storagePath) || !config || config.kind !== payload.kind) {
+          return sendError(res, 400, "Taarifa za media si sahihi.");
+        }
+        const { data, error } = await adminClient
+          .from("gochati_home_media")
+          .insert({ storage_path: storagePath, kind: config.kind })
+          .select("id,kind,storage_path,created_at")
+          .single();
+        if (error) throw error;
+        return res.status(200).json({ data });
+      }
+
+      if (body.operation === "delete") {
+        const id = String(filters.id || "");
+        if (!UUID_PATTERN.test(id)) {
+          return sendError(res, 400, "Kitambulisho cha media si sahihi.");
+        }
+        const { data, error } = await adminClient
+          .from("gochati_home_media")
+          .delete()
+          .eq("id", id)
+          .select("storage_path")
+          .maybeSingle();
+        if (error) throw error;
+        if (data?.storage_path) {
+          const { error: removeError } = await adminClient.storage
+            .from(HOME_MEDIA_BUCKET)
+            .remove([data.storage_path]);
+          if (removeError) console.error("Home media file removal failed", removeError);
+        }
+        return res.status(200).json({ data: { id } });
+      }
+
+      return sendError(res, 400, "Operesheni ya media hairuhusiwi.");
     }
 
     // RPC zinazokubaliwa.
