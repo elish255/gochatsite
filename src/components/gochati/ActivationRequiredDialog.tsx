@@ -1,7 +1,6 @@
 import { ArrowRight, Check, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-
-const ACTIVATION_FEE = "TSh 16,000";
+import { useActivationFee } from "@/lib/use-activation-fee";
 
 const benefits = [
   "Uendelee kuchat na wageni bila kikomo kwa kuwafundisha Kiswahili.",
@@ -10,6 +9,8 @@ const benefits = [
 ];
 
 export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const activationFee = useActivationFee();
+
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] gap-0 overflow-y-auto rounded-[2rem] border-primary/30 bg-card p-6 text-center sm:max-w-sm sm:p-7">
@@ -21,7 +22,7 @@ export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onC
         </DialogTitle>
         <DialogDescription className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground">
           Umefikia mwisho wa mazungumzo ya bure. Lipia Activation Fee ya{" "}
-          <strong className="font-bold text-foreground">{ACTIVATION_FEE} Tu</strong> ili:
+          <strong className="font-bold text-foreground">TSh {activationFee.toLocaleString("en-US")} Tu</strong> ili:
         </DialogDescription>
         <ul className="mt-5 flex flex-col gap-3 text-left text-sm leading-relaxed">
           {benefits.map((benefit) => (

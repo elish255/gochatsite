@@ -3,15 +3,16 @@ import { Crown } from "lucide-react";
 import { platform } from "@/integrations/supabase/platform";
 import { Button } from "@/components/ui/button";
 
-type Purpose = "premium" | "vip" | "tax";
+type Purpose = "activation" | "premium" | "vip" | "tax";
 
 const LABELS: Record<Purpose, string> = {
+  activation: "Ada ya Activation",
   premium: "Ada ya Premium",
   vip: "Ada ya VIP",
   tax: "Ada ya Tax",
 };
 
-const OTHER_PURPOSES: Purpose[] = ["premium", "tax"];
+const OTHER_PURPOSES: Purpose[] = ["activation", "premium", "tax"];
 
 function formatTzs(amount: number) {
   return `TZS ${amount.toLocaleString("en-US")}`;
