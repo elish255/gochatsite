@@ -81,6 +81,9 @@ it("answers questions through the chat endpoint with conversation context", asyn
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Tuma" }));
   });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3100);
+  });
   expect(screen.getByText("Ninapenda jazz, hasa saxophone.")).toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText("Andika ujumbe wako..."), {
     target: { value: "Kwa nini?" },
@@ -113,6 +116,9 @@ it("starts inactive chats immediately and prompts after the third message withou
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Tuma" }));
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100);
+    });
   }
 
   fireEvent.change(input, { target: { value: "Meseji ya tatu" } });
@@ -136,14 +142,14 @@ it("allows a guest two demo messages, then requires registration", async () => {
       fireEvent.click(screen.getByRole("button", { name: "Tuma" }));
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(3100);
     });
     expect(screen.getByText(index === 0
       ? "Asante kwa ujumbe wako! Mimi ni Mia. Ungependa kuzungumza kuhusu nini?"
       : "Nimefurahia mazungumzo haya ya majaribio. Jisajili ili uendelee kuchat na Mia.")).toBeInTheDocument();
   }
 
-  expect(screen.getByRole("heading", { name: "Umefikia meseji 2 za majaribio" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Endelea Kuchat na Kulipwa" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "JISAJILI SASA" })).toHaveAttribute("href", "/register");
   expect(screen.getByRole("link", { name: "Tayari una akaunti? Ingia" })).toHaveAttribute("href", "/login");
   expect(input).toBeDisabled();
@@ -196,6 +202,9 @@ it("credits each complete exchange without starting a countdown", async () => {
     fireEvent.change(input, { target: { value: `Ujumbe wa ${messageNumber}` } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Tuma" }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100);
     });
     expect(onPaid).toHaveBeenCalledTimes(messageNumber === 10 ? 1 : 0);
   }
