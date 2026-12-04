@@ -33,7 +33,7 @@ function getPaymentInfo(type: PaymentType, amount: number) {
   if (type === "activation") {
     return {
       title: "Activation Fee",
-      description: ` Karibu Gochati! Lipa Activation Fee ${tzs(amount)} mara moja ili akaunti yako iwe hai, uendelee kuchati bila kikomo na uanze kulipwa kwa kila mazungumzo.`,
+      description: " Karibu Gochati! Lipa Activation Fee mara moja ili akaunti yako iwe hai, uendelee kuchati bila kikomo na uanze kulipwa kwa kila mazungumzo.",
       amount,
       button: `LIPA SASA — ${tzs(amount)}`,
       success: "Malipo yamefanikiwa. Akaunti yako sasa iko hai, endelea kuchati na kulipwa.",
@@ -523,6 +523,15 @@ function UpgradePaymentPage({
         />
 
         <h1>{info.title}</h1>
+
+        {paymentType === "activation" && (
+          <p
+            className="my-3 text-center text-4xl font-extrabold tracking-tight text-primary"
+            aria-label={`Kiasi cha activation: ${tzs(info.amount)}`}
+          >
+            {tzs(info.amount)}
+          </p>
+        )}
 
         <p className="auth-subtitle">
           {info.description}
