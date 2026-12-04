@@ -18,10 +18,10 @@ async function fetchActivationFee() {
   return amount > 0 ? amount : DEFAULT_ACTIVATION_FEE;
 }
 
-export function useActivationFee() {
-  const { data } = useSWR(ACTIVATION_FEE_KEY, fetchActivationFee, {
-    fallbackData: DEFAULT_ACTIVATION_FEE,
+export function useActivationFee(enabled = true) {
+  const { data } = useSWR(enabled ? ACTIVATION_FEE_KEY : null, fetchActivationFee, {
+    revalidateOnMount: true,
   });
 
-  return data ?? DEFAULT_ACTIVATION_FEE;
+  return data;
 }

@@ -9,7 +9,7 @@ const benefits = [
 ];
 
 export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const activationFee = useActivationFee();
+  const activationFee = useActivationFee(open);
 
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
@@ -22,7 +22,14 @@ export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onC
         </DialogTitle>
         <DialogDescription className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground">
           Umefikia mwisho wa mazungumzo ya bure. Lipia Activation Fee ya{" "}
-          <strong className="font-bold text-foreground">TSh {activationFee.toLocaleString("en-US")} Tu</strong> ili:
+          {activationFee === undefined ? (
+            <span role="status" className="inline-block h-4 w-24 animate-pulse rounded bg-muted align-middle">
+              <span className="sr-only">Inapakia kiasi cha malipo</span>
+            </span>
+          ) : (
+            <strong className="font-bold text-foreground">TSh {activationFee.toLocaleString("en-US")} Tu</strong>
+          )}{" "}
+          ili:
         </DialogDescription>
         <ul className="mt-5 flex flex-col gap-3 text-left text-sm leading-relaxed">
           {benefits.map((benefit) => (

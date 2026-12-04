@@ -27,9 +27,10 @@ const DEFAULT_AMOUNTS: Record<PaymentType, number> = {
   tax: 50000,
 };
 
-const tzs = (n: number) => `TZS ${n.toLocaleString("en-US")}`;
+const tzs = (n: number | null) =>
+  n === null ? "..." : `TZS ${n.toLocaleString("en-US")}`;
 
-function getPaymentInfo(type: PaymentType, amount: number) {
+function getPaymentInfo(type: PaymentType, amount: number | null) {
   if (type === "activation") {
     return {
       title: "Activation Fee",
@@ -116,7 +117,7 @@ function UpgradePaymentPage({
 }: {
   paymentType: PaymentType;
 }) {
-  const [amount, setAmount] = useState(DEFAULT_AMOUNTS[paymentType]);
+  const [amount, setAmount] = useState<number | null>(null);
   const info = getPaymentInfo(paymentType, amount);
 
   const [phone, setPhone] = useState("");
@@ -167,6 +168,7 @@ function UpgradePaymentPage({
       const globalPrice = Number(priceRow?.amount);
       if (override > 0) setAmount(override);
       else if (globalPrice > 0) setAmount(globalPrice);
+      else setAmount(DEFAULT_AMOUNTS[paymentType]);
 
       if (paymentType === "vip" && !(override > 0)) {
         priceChannel = supabase
@@ -398,6 +400,8 @@ function UpgradePaymentPage({
   }
 
   async function startPayment() {
+    if (info.amount === null) return;
+
     if (pushBlocked) {
       setPushAlert("blocked");
       return;
@@ -581,7 +585,7 @@ function UpgradePaymentPage({
 
             <Button
               className="auth-submit"
-              disabled={busy}
+              disabled={busy || info.amount === null}
               onClick={startPayment}
             >
               {busy ? "Inatuma ombi..." : info.button}
