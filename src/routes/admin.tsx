@@ -487,7 +487,7 @@ function AdminPage() {
         (userView === "premium" && !u.is_premium) ||
         (userView === "vip" && !u.is_vip) ||
         (userView === "tax" && !u.vip_tax_paid) ||
-        userView === "banned") &&
+        (userView === "banned" && u.account_status === "banned")) &&
       (filter === "all" ||
         (filter === "active"
           ? u.account_status === "active"
@@ -641,7 +641,7 @@ function AdminPage() {
             view: "balance",
           },
           {
-            label: "Ban Account",
+            label: "Banned Accounts",
             icon: Ban,
             count: rows.filter((u) => u.account_status === "banned").length,
             filter: "all" as const,
@@ -1112,6 +1112,27 @@ function AdminPage() {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
+                  {userView === "banned" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                      <p className="text-sm">
+                        Akaunti zilizobanwa: {rows.filter((r) => r.account_status === "banned").length}
+                      </p>
+                      <Button
+                        variant="outline"
+                        disabled={deleting || searching}
+                        onClick={() =>
+                          setSelectedIds(
+                            rows
+                              .filter((r) => r.account_status === "banned" && r.id !== user.id)
+                              .slice(0, 100)
+                              .map((r) => r.id),
+                          )
+                        }
+                      >
+                        Chagua akaunti zote zilizobanwa
+                      </Button>
+                    </div>
+                  )}
                   <div className="mt-3 grid gap-3">
                     {!searching && !searchError && visibleRows.length === 0 && (
                       <div className="admin-empty">
