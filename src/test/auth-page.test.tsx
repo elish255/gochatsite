@@ -15,7 +15,23 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 vi.mock("@/integrations/supabase/platform", () => ({
-  platform: { auth: { signInWithUsername: mocks.login, signUp: mocks.signup } },
+  platform: {
+    auth: {
+      signInWithUsername: mocks.login,
+      signUp: mocks.signup,
+      getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }),
+    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({
+            data: { account_status: "active", activation_paid: true },
+            error: null,
+          }),
+        }),
+      }),
+    }),
+  },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { resetPasswordForEmail: mocks.recover } },

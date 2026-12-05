@@ -1,3 +1,4 @@
+import { hasActivationAccess } from "@/lib/activation-policy";
 import { logoUrl } from "@/lib/gochati-media";
 import { PasswordHelp } from "./AuthCallbacks";
 import { useState, type FormEvent } from "react";
@@ -75,7 +76,16 @@ export function AuthPage({ mode }: { mode: Mode }) {
           password,
         });
         if (loginError) throw new Error("Username au password si sahihi.");
-        await navigate({ to: "/", replace: true });
+        const { data: { user } } = await platform.auth.getUser();
+        const { data: account } = user
+          ? await platform
+              .from("gochati_users")
+              .select("account_status,activation_paid")
+              .eq("id", user.id)
+              .maybeSingle()
+          : { data: null };
+        if (hasActivationAccess(account)) await navigate({ to: "/", replace: true });
+        else window.location.replace("/payment?type=activation");
       } else if (mode === "forgot") {
         throw new Error(
           "Wasiliana na huduma kwa wateja ili kusaidiwa kurejesha password ya akaunti ya username.",
