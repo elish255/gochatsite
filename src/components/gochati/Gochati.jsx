@@ -1237,11 +1237,11 @@ function de() {
             className: `mt-3 flex w-full items-center gap-2`,
             children: [
               (0, K.jsxs)(`a`, {
-                href: L,
+                href: `/payment?type=activation`,
                 className: `grad-brand flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-bold text-on-color shadow-lg`,
                 children: [
                   (0, K.jsx)(ne, { className: `size-4 shrink-0` }),
-                  `Fungua Account Hapa`,
+                  `LIPIA SASA`,
                 ],
               }),
               !accountSignedIn && (0, K.jsx)(`a`, {
