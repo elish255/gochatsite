@@ -85,19 +85,25 @@ describe("withdrawal tier prompts", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("shows insufficient balance for a requested amount below TZS 100,000", async () => {
+  it("submits a VIP withdrawal below the former TZS 100,000 minimum", async () => {
+    mocks.profile.is_premium = true;
+    mocks.profile.is_vip = true;
+    mocks.profile.vip_tax_paid = true;
+    mocks.rpc.mockResolvedValueOnce({ data: "withdrawal-2", error: null });
     render(<Page />);
     await screen.findByText("TZS 800,000");
 
     fireEvent.change(screen.getByLabelText("Kiasi (TZS)"), {
-      target: { value: "90000" },
+      target: { value: "50000" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Salio halitoshi kufanya Withdrawal.",
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith("gochati_request_withdrawal", {
+        p_amount: 50000,
+        p_phone: "0712345678",
+      }),
     );
-    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("shows the insufficient-balance message below TZS 100,000", async () => {
@@ -128,22 +134,6 @@ describe("withdrawal tier prompts", () => {
       await screen.findByRole("heading", { name: /Hongera! Umefikia kiwango cha VIP/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lipa VIP — TZS 35,500" })).toBeInTheDocument();
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
-  it("requires Premium accounts to request at least TZS 300,000", async () => {
-    mocks.profile.is_premium = true;
-    render(<Page />);
-    await screen.findByText("TZS 800,000");
-    fireEvent.change(screen.getByLabelText("Kiasi (TZS)"), {
-      target: { value: "299999" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
-
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Kiwango Cha chini kutoa ni 300,000",
-    );
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

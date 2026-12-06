@@ -90,8 +90,6 @@ function WithdrawalPage() {
   const isPremium = Boolean(account?.is_premium);
   const isPremiumOnly = isPremium && !isVip;
   const taxPaid = Boolean(account?.vip_tax_paid);
-  const minimumWithdrawal = 100000;
-  const minimumWithdrawalForAccount = isPremiumOnly ? 300000 : minimumWithdrawal;
   const insufficientBalanceNotice = isPremiumOnly
     ? "Huna Salio la Kutosha kufanya Withdrawal"
     : "Salio halitoshi kufanya Withdrawal.";
@@ -204,12 +202,8 @@ function WithdrawalPage() {
       return;
     }
 
-    if (value < minimumWithdrawalForAccount) {
-      setNotice(
-        isPremiumOnly
-          ? "Kiwango Cha chini kutoa ni 300,000"
-          : "Salio halitoshi kufanya Withdrawal.",
-      );
+    if (value <= 0) {
+      setNotice("Kiasi cha withdrawal si sahihi.");
       return;
     }
 
@@ -218,7 +212,7 @@ function WithdrawalPage() {
       return;
     }
 
-    if (balance < minimumWithdrawalForAccount || value > balance) {
+    if (value > balance) {
       setNotice(insufficientBalanceNotice);
       return;
     }
@@ -299,7 +293,6 @@ function WithdrawalPage() {
         </div>
 
         <p className="mt-3 text-sm text-muted-foreground">
-          Kiwango cha chini cha withdrawal ni TZS {minimumWithdrawalForAccount.toLocaleString()}.
           Kiasi kisizidi salio lako.
         </p>
 
@@ -308,7 +301,7 @@ function WithdrawalPage() {
           <div className="auth-input">
             <input
               type="number"
-              min={minimumWithdrawalForAccount}
+              min={1}
               max={balance}
               step="1"
               aria-label="Kiasi (TZS)"

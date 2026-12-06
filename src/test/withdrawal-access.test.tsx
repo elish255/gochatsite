@@ -81,7 +81,7 @@ describe("Withdrawal account access", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it.each(["20000", "800001", "25000.5"])("blocks invalid withdrawal amount %s", async (amount) => {
+  it.each(["0", "800001", "25000.5"])("blocks invalid withdrawal amount %s", async (amount) => {
     Object.assign(mocks.profile, { account_status: "active", activation_paid: true });
     const Page = Route.options.component as () => React.JSX.Element;
     render(<Page />);
