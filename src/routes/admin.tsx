@@ -60,6 +60,11 @@ type Audience = "all" | "premium" | "normal" | "active" | "inactive";
 function AdminPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [detailOpenId, setDetailOpenId] = useState<string | null>(null);
+  const [detailDrafts, setDetailDrafts] = useState<
+    Record<string, { full_name: string; username: string; phone: string; country: string }>
+  >({});
+  const [detailBusy, setDetailBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -325,6 +330,40 @@ function AdminPage() {
       `Imehifadhiwa: Premium ${data.is_premium ? "NDIYO" : "HAPANA"}, VIP ${data.is_vip ? "NDIYO" : "HAPANA"}, Tax Paid ${data.vip_tax_paid ? "NDIYO" : "HAPANA"}. Dashboard ya mtumiaji itasasishwa akifungua upya.`,
     );
     await load();
+  }
+  function toggleDetailEditor(u: (typeof rows)[number]) {
+    if (detailOpenId === u.id) {
+      setDetailOpenId(null);
+      return;
+    }
+    setDetailDrafts((prev) => ({
+      ...prev,
+      [u.id]: {
+        full_name: u.full_name ?? "",
+        username: u.username ?? "",
+        phone: u.phone ?? "",
+        country: u.country ?? "",
+      },
+    }));
+    setDetailOpenId(u.id);
+  }
+  async function saveUserDetails(id: string) {
+    const draft = detailDrafts[id];
+    if (!draft) return;
+    const patch = {
+      full_name: draft.full_name.trim(),
+      username: draft.username.trim().toLowerCase(),
+      phone: draft.phone.trim(),
+      country: draft.country.trim(),
+    };
+    if (!patch.full_name || !patch.username) {
+      setNotice("Jina kamili na username haviwezi kuwa tupu.");
+      return;
+    }
+    setDetailBusy(id);
+    await updateUser(id, patch);
+    setDetailBusy(null);
+    setDetailOpenId(null);
   }
   async function toggleUserFeature(
     userId: string,
@@ -1289,6 +1328,52 @@ function AdminPage() {
                                   </Button>
                                 ) : null}
                               </div>
+                            </div>
+                            <div className="mt-3">
+                              <Button
+                                variant="outline"
+                                aria-expanded={detailOpenId === u.id}
+                                onClick={() => toggleDetailEditor(u)}
+                              >
+                                {detailOpenId === u.id ? "Funga taarifa" : "Hariri taarifa"}
+                              </Button>
+                              {detailOpenId === u.id && detailDrafts[u.id] && (
+                                <form
+                                  className="mt-3 grid gap-3 sm:grid-cols-2"
+                                  onSubmit={(event) => {
+                                    event.preventDefault();
+                                    void saveUserDetails(u.id);
+                                  }}
+                                >
+                                  {(
+                                    [
+                                      ["full_name", "Jina kamili"],
+                                      ["username", "Username"],
+                                      ["phone", "Namba ya simu"],
+                                      ["country", "Nchi"],
+                                    ] as const
+                                  ).map(([field, label]) => (
+                                    <label key={field} className="grid gap-1 text-sm font-semibold">
+                                      {label}
+                                      <input
+                                        className="rounded-lg border p-2 bg-background text-foreground"
+                                        value={detailDrafts[u.id]?.[field] ?? ""}
+                                        onChange={(event) =>
+                                          setDetailDrafts((prev) => ({
+                                            ...prev,
+                                            [u.id]: { ...prev[u.id], [field]: event.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                  ))}
+                                  <div className="flex gap-2 sm:col-span-2">
+                                    <Button type="submit" disabled={detailBusy === u.id}>
+                                      {detailBusy === u.id ? "Inahifadhi..." : "Hifadhi taarifa"}
+                                    </Button>
+                                  </div>
+                                </form>
+                              )}
                             </div>
                             <div className="flex flex-wrap gap-2">
                               <Button
