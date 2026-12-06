@@ -41,12 +41,21 @@ type PaymentNumberRow = {
   enabled: boolean;
 };
 type Props = { section: Section; adminId: string; users: UserRow[]; payments: PaymentRow[] };
-const audiences = ["all", "premium", "normal", "active", "inactive", "individual"] as const;
+const audiences = [
+  "all",
+  "premium",
+  "normal",
+  "active",
+  "inactive",
+  "active_normal",
+  "individual",
+] as const;
 const audienceLabels: Record<(typeof audiences)[number], string> = {
   all: "Watumiaji wote",
   premium: "Premium",
   normal: "Kawaida",
   active: "Active",
+  active_normal: "Active kawaida",
   inactive: "Inactive",
   individual: "Mtumiaji mmoja",
 };

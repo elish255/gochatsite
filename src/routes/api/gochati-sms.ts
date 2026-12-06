@@ -5,7 +5,15 @@ const SPRINGTECH_ENDPOINT = "https://sms.springtech.co.tz/api/v1/vendor/message/
 const MAX_GROUP_SIZE = 500;
 const SEND_CONCURRENCY = 5;
 
-const audiences = ["all", "premium", "normal", "active", "inactive", "vip"] as const;
+const audiences = [
+  "all",
+  "premium",
+  "normal",
+  "active",
+  "inactive",
+  "vip",
+  "active_normal",
+] as const;
 type Audience = (typeof audiences)[number];
 
 type Recipient = { username: string; phone: string };
@@ -109,6 +117,8 @@ function applyAudience(query: any, audience: Audience) {
       return query.eq("is_premium", false).eq("is_vip", false);
     case "active":
       return query.eq("account_status", "active");
+    case "active_normal":
+      return query.eq("account_status", "active").eq("is_premium", false).eq("is_vip", false);
     case "inactive":
       return query.neq("account_status", "active");
     default:

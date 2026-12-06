@@ -56,7 +56,7 @@ import {
   Smartphone,
 } from "lucide-react";
 export const Route = createFileRoute("/admin")({ component: AdminPage });
-type Audience = "all" | "premium" | "normal" | "active" | "inactive";
+type Audience = "all" | "premium" | "normal" | "active" | "inactive" | "active_normal";
 function AdminPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -1001,6 +1001,7 @@ function AdminPage() {
                     <option value="premium">Premium users tu</option>
                     <option value="normal">Normal users tu</option>
                     <option value="active">Active users tu</option>
+                    <option value="active_normal">Active watumiaji wa kawaida tu</option>
                     <option value="inactive">Akaunti zisizo active</option>
                   </select>
                   <div className="mt-2 flex flex-wrap gap-2">

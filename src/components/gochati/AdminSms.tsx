@@ -27,6 +27,7 @@ const audienceOptions = [
   ["premium", "Premium users tu"],
   ["normal", "Normal users tu"],
   ["active", "Active users tu"],
+  ["active_normal", "Active watumiaji wa kawaida tu"],
   ["inactive", "Inactive users tu"],
   ["vip", "VIP users tu"],
 ] as const;
