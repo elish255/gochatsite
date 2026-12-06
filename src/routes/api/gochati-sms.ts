@@ -118,7 +118,11 @@ function applyAudience(query: any, audience: Audience) {
     case "active":
       return query.eq("account_status", "active");
     case "active_normal":
-      return query.eq("account_status", "active").eq("is_premium", false).eq("is_vip", false);
+      return query
+      .eq("account_status", "active")
+      .eq("is_premium", false)
+      .eq("is_vip", false)
+      .eq("vip_tax_paid", false);
     case "inactive":
       return query.neq("account_status", "active");
     default:
