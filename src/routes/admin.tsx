@@ -1,4 +1,5 @@
 import { AdminActivationFee } from "@/components/gochati/AdminActivationFee";
+import { AdminPaymentProvider } from "@/components/gochati/AdminPaymentProvider";
 import { AdminCareNotifications, AdminCustomerCare, AdminPhoneBans } from "@/components/gochati/AdminCustomerCare";
 import { logoUrl } from "@/lib/gochati-media";
 import { PasswordHelp } from "@/components/gochati/AuthCallbacks";
@@ -870,6 +871,7 @@ function AdminPage() {
               {section === "dashboard" && (
                 <>
                   <AdminActivationFee />
+                  <AdminPaymentProvider />
                   <AdminPaymentPrices vipOnly />
                 </>
               )}
@@ -897,6 +899,7 @@ function AdminPage() {
               {section === "payments" && (
                 <>
                   <AdminActivationFee />
+                  <AdminPaymentProvider />
                   <AdminPaymentPrices />
                 </>
               )}

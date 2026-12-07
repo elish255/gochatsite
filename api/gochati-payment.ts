@@ -6,6 +6,35 @@ import { randomUUID } from "node:crypto";
 import webpush from "web-push";
 
 const BASE_URL = "https://api.splashpay.co.tz/api/v1";
+const DALIPAY_BASE_URL = "https://app.dalipay.co.tz/api/v1/collections";
+
+// Keyed by the two digits after the 255 country code.
+const DALIPAY_PROVIDER_BY_PREFIX: Record<string, string> = {
+  "74": "Mpesa",
+  "75": "Mpesa",
+  "76": "Mpesa",
+  "71": "Tigo",
+  "65": "Tigo",
+  "67": "Tigo",
+  "68": "Airtel",
+  "69": "Airtel",
+  "78": "Airtel",
+  "61": "Halopesa",
+  "62": "Halopesa",
+};
+
+const dalipayNetworkFor = (phone: string) =>
+  DALIPAY_PROVIDER_BY_PREFIX[phone.slice(3, 5)] || null;
+
+async function activePaymentProvider(admin: any): Promise<"splashpay" | "dalipay"> {
+  const { data, error } = await admin
+    .from("gochati_payment_provider_settings")
+    .select("active_provider")
+    .eq("id", true)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.active_provider === "dalipay" ? "dalipay" : "splashpay";
+}
 
 const send = (
   res: any,
@@ -166,13 +195,17 @@ export default async function handler(req: any, res: any) {
 
     const apiKey = process.env["SPLASHPAY_API_KEY"];
     const apiSecret = process.env["SPLASHPAY_API_SECRET"];
+    const dalipayPublicKey = process.env["DALIPAY_PUBLIC_KEY"];
+    const dalipaySecretKey = process.env["DALIPAY_SECRET_KEY"];
 
     if (
       !supabaseUrl ||
       !anonKey ||
       !serviceKey ||
       !apiKey ||
-      !apiSecret
+      !apiSecret ||
+      !dalipayPublicKey ||
+      !dalipaySecretKey
     ) {
       console.error("Missing server payment configuration");
 
@@ -398,6 +431,14 @@ export default async function handler(req: any, res: any) {
         });
       }
 
+      const provider = await activePaymentProvider(admin);
+      if (provider === "dalipay" && !dalipayNetworkFor(phone)) {
+        return send(res, 400, {
+          message:
+            "Mtandao wa namba hii haujaungwa na Dalipay. Tumia namba nyingine au wasiliana na huduma kwa wateja.",
+        });
+      }
+
       const reference = `INV-${randomUUID()}`;
 
       const { data: payment, error: insertError } =
@@ -411,6 +452,7 @@ export default async function handler(req: any, res: any) {
             phone,
             status: "pending",
             purpose,
+            provider,
           })
           .select(
             "id,order_id,amount,purpose,user_id"
@@ -445,6 +487,60 @@ export default async function handler(req: any, res: any) {
           "Gochati · Ombi jipya la malipo",
           `${profile.username || profile.full_name || "User"} ameanza kulipa TZS ${amount.toLocaleString("en-US")} kwa ${purpose.toUpperCase()} (${phone}).`
         );
+      }
+
+      if (provider === "dalipay") {
+        const response = await fetch(DALIPAY_BASE_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Public-Key": dalipayPublicKey,
+            "X-Secret-Key": dalipaySecretKey,
+          },
+          body: JSON.stringify({
+            account_number: phone,
+            amount,
+            currency: "TZS",
+            provider: dalipayNetworkFor(phone),
+            external_id: reference,
+            customer_name: profile.full_name || profile.username,
+          }),
+        });
+
+        const data: any = await response.json().catch(() => ({}));
+        const providerReference = data?.uuid || data?.id || null;
+
+        if (!response.ok || !providerReference) {
+          console.error("Dalipay initiation failed", response.status, data);
+
+          await admin
+            .from("gochati_payments")
+            .update({ status: "failed" })
+            .eq("id", payment.id);
+
+          return send(res, 502, {
+            message:
+              data?.message ||
+              "Imeshindikana kutuma ombi la malipo. Hakikisha namba ni sahihi.",
+          });
+        }
+
+        const initialStatus = normalizeStatus(data?.status || "processing");
+
+        await admin
+          .from("gochati_payments")
+          .update({
+            status: initialStatus,
+            provider_reference: providerReference,
+          })
+          .eq("id", payment.id);
+
+        return send(res, 200, {
+          reference,
+          payment_status: initialStatus,
+          message: data?.message || "Ombi la malipo limetumwa.",
+        });
       }
 
       const providerResponse = await fetch(
@@ -545,7 +641,7 @@ export default async function handler(req: any, res: any) {
         await admin
           .from("gochati_payments")
           .select(
-            "id,user_id,amount,status,order_id,provider_reference,purpose,currency"
+            "id,user_id,amount,status,order_id,provider_reference,purpose,currency,provider"
           )
           .eq("order_id", reference)
           .maybeSingle();
@@ -565,6 +661,56 @@ export default async function handler(req: any, res: any) {
       if (payment.status === "success") {
         return send(res, 200, {
           payment_status: "success",
+          reference,
+        });
+      }
+
+      if (payment.provider === "dalipay") {
+        if (!payment.provider_reference) {
+          return send(res, 502, {
+            message: "Imeshindikana kuthibitisha malipo kwa sasa.",
+          });
+        }
+
+        const response = await fetch(
+          `${DALIPAY_BASE_URL}/${encodeURIComponent(payment.provider_reference)}/status`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              "X-Public-Key": dalipayPublicKey,
+              "X-Secret-Key": dalipaySecretKey,
+            },
+          }
+        );
+
+        const data: any = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          console.error("Dalipay status check failed", response.status, data);
+
+          return send(res, 502, {
+            message: "Imeshindikana kuthibitisha malipo kwa sasa.",
+          });
+        }
+
+        if (
+          data?.amount !== undefined &&
+          Number(data.amount) !== Number(payment.amount)
+        ) {
+          return send(res, 409, {
+            message:
+              "Taarifa za malipo hazilingani. Wasiliana na huduma kwa wateja.",
+          });
+        }
+
+        const status = await syncPaymentStatus(admin, payment, {
+          status: data?.status,
+          provider_reference: payment.provider_reference,
+        });
+
+        return send(res, 200, {
+          payment_status: status,
           reference,
         });
       }

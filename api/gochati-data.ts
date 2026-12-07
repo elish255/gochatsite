@@ -376,6 +376,35 @@ export default async function handler(req: Request, res: Response) {
       return res.status(200).json({ data });
     }
 
+    if (body.table === "gochati_payment_provider_settings") {
+      if (!isAdmin) return sendError(res, 403, "Admin pekee ndiye anaruhusiwa.");
+      if (body.operation === "select") {
+        const { data, error } = await adminClient
+          .from("gochati_payment_provider_settings")
+          .select("active_provider")
+          .eq("id", true)
+          .single();
+        if (error) throw error;
+        return res.status(200).json({ data });
+      }
+      const provider = body.payload?.active_provider;
+      if (body.operation !== "update" || (provider !== "splashpay" && provider !== "dalipay")) {
+        return sendError(res, 400, "Chagua provider sahihi ya malipo.");
+      }
+      const { data, error } = await adminClient
+        .from("gochati_payment_provider_settings")
+        .update({
+          active_provider: provider,
+          updated_at: new Date().toISOString(),
+          updated_by: user.id,
+        })
+        .eq("id", true)
+        .select("active_provider")
+        .single();
+      if (error) throw error;
+      return res.status(200).json({ data });
+    }
+
     if (body.table === "gochati_home_media") {
       if (!isAdmin) {
         return sendError(res, 403, "Admin pekee ndiye anaruhusiwa kubadilisha media ya nyumbani.");
