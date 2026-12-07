@@ -1,4 +1,5 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import useSWR from "swr";
 import { fetchHomeMedia, getHomeMediaUrl, HOME_MEDIA_KEY } from "@/lib/gochati-home-media";
 import { HOME_MEDIA_IMAGE_DURATION_MS, nextHomeMediaIndex } from "@/lib/home-media-rotation";
@@ -8,6 +9,7 @@ export function HomeMediaSlideshow() {
     revalidateOnFocus: false,
   });
   const [index, setIndex] = useState(0);
+  const [isMuted, setIsMuted] = useState(true);
 
   const position = items.length > 0 ? index % items.length : 0;
   const current = items[position];
@@ -25,14 +27,6 @@ export function HomeMediaSlideshow() {
   if (!current) return null;
 
   const advance = () => setIndex((value) => nextHomeMediaIndex(value, items.length));
-  const playWithFallback = (event: SyntheticEvent<HTMLVideoElement>) => {
-    const video = event.currentTarget;
-    // Browsers block autoplay with sound until the visitor interacts; fall back to muted so the rotation keeps moving.
-    video.play().catch(() => {
-      video.muted = true;
-      void video.play().catch(() => {});
-    });
-  };
   const src = getHomeMediaUrl(current.storage_path);
   const label = `Tangazo ${position + 1} kati ya ${items.length}`;
 
@@ -44,20 +38,35 @@ export function HomeMediaSlideshow() {
     >
       <div className="relative aspect-video w-full bg-muted">
         {current.kind === "video" ? (
-          <video
-            key={current.id}
-            src={src}
-            className="size-full object-cover"
-            autoPlay
-            controls
-            playsInline
-            preload="auto"
-            loop={!hasMany}
-            onCanPlay={playWithFallback}
-            onEnded={advance}
-            onError={advance}
-            aria-label={label}
-          />
+          <>
+            <video
+              key={current.id}
+              src={src}
+              className="size-full object-cover"
+              autoPlay
+              muted={isMuted}
+              controls
+              playsInline
+              preload="auto"
+              loop={!hasMany}
+              onEnded={advance}
+              onError={advance}
+              aria-label={label}
+            />
+            <button
+              type="button"
+              onClick={() => setIsMuted((value) => !value)}
+              aria-label={isMuted ? "Washa sauti" : "Zima sauti"}
+              aria-pressed={!isMuted}
+              className="absolute right-3 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-background/80 text-foreground backdrop-blur transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {isMuted ? (
+                <VolumeX className="size-5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          </>
         ) : (
           <img
             key={current.id}
