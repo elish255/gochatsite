@@ -881,16 +881,9 @@ function de() {
       const loadAccount = async () => {
         if (accountRequestActive) return;
         accountRequestActive = true;
-        let timeoutId;
         try {
-          const authResult = await Promise.race([
-            platform.auth.getUser(),
-            new Promise((resolve) => {
-              timeoutId = window.setTimeout(() => resolve({ data: { user: null } }), 4000);
-            }),
-          ]);
-          window.clearTimeout(timeoutId);
-          const user = authResult?.data?.user;
+          const { data: { session } } = await platform.auth.getSession();
+          const user = session?.user;
           if (!user) {
             if (mounted) {
               setAccountSignedIn(false);
@@ -917,9 +910,8 @@ function de() {
           a(savedBalance);
           w(savedBalance);
         } catch {
-          if (mounted) { setAccountSignedIn(false); setAccountActive(false); setAccountReady(true); }
+          if (mounted) setAccountReady(true);
         } finally {
-          window.clearTimeout(timeoutId);
           accountRequestActive = false;
         }
       };
