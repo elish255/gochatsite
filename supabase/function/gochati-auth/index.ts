@@ -168,6 +168,7 @@ Deno.serve(async (request: Request) => {
         password,
         options: {
           data: {
+            site: "gochati",
             username,
             full_name: fullName,
             phone,
