@@ -66,6 +66,25 @@ function buildWithdrawalPrompts(
   };
 }
 
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error("Muda umeisha wakati wa kupakia taarifa. Jaribu tena.")),
+      ms,
+    );
+    Promise.resolve(promise).then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        window.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 function WithdrawalPage() {
   const nav = useNavigate();
 
@@ -112,7 +131,7 @@ function WithdrawalPage() {
       return;
     }
 
-    const [profile, withdrawals] = await Promise.all([
+    const [profile, withdrawals] = await withTimeout(Promise.all([
       platform
         .from("gochati_users")
         .select("balance, phone, account_status, activation_paid, is_premium, is_vip, vip_tax_paid, vip_amount_override, withdrawals_enabled")
@@ -124,7 +143,7 @@ function WithdrawalPage() {
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
-    ]);
+    ]), 15000);
 
     if (profile.error || withdrawals.error) {
       setNotice(
@@ -134,7 +153,10 @@ function WithdrawalPage() {
       return;
     }
 
-    const priceRows = await platform.from("gochati_payment_prices").select("purpose,amount");
+    const priceRows = await withTimeout(
+      platform.from("gochati_payment_prices").select("purpose,amount"),
+      10000,
+    ).catch(() => null);
     const nextPrices = { ...DEFAULT_PRICES };
     for (const row of priceRows?.data || []) {
       if (row.purpose in nextPrices && Number(row.amount) > 0) {
