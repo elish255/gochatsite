@@ -107,10 +107,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Reloads once when a deploy removed the JS/CSS files an old cached page still references.
+const assetRecoveryScript = `(function(){try{var k="gochati-asset-reload";function r(){if(sessionStorage.getItem(k))return false;sessionStorage.setItem(k,"1");location.reload();return true}window.addEventListener("error",function(e){var t=e.target;var u=t&&(t.src||t.href);if(u&&String(u).indexOf("/assets/")!==-1)r()},true);window.addEventListener("vite:preloadError",function(e){if(r())e.preventDefault()});window.addEventListener("load",function(){setTimeout(function(){sessionStorage.removeItem(k)},10000)})}catch(_){}})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="sw" className="dark">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: assetRecoveryScript }} />
         <HeadContent />
       </head>
       <body>

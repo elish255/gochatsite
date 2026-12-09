@@ -125,7 +125,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
             ? "Jisajili sasa kuweza kuendelea kuchat na kulipwa."
             : "Tumia username na password ulizotumia wakati wa usajili."}
         </p>
-        <form onSubmit={submit}>
+        <form method="post" onSubmit={submit}>
           {register && (
             <>
               <label className="auth-field">

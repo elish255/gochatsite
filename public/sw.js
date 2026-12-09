@@ -1,5 +1,5 @@
 
-const CACHE = "gochati-site-v1";
+const CACHE = "gochati-site-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -13,7 +13,14 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
