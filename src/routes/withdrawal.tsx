@@ -103,8 +103,9 @@ function WithdrawalPage() {
 
   const load = useCallback(async () => {
     const {
-      data: { user },
-    } = await platform.auth.getUser();
+      data: { session },
+    } = await platform.auth.getSession();
+    const user = session?.user;
 
     if (!user) {
       await nav({ to: "/login", replace: true });
@@ -159,16 +160,20 @@ function WithdrawalPage() {
   }, [nav]);
 
   useEffect(() => {
-    void load();
+    const refreshWithdrawalData = () =>
+      load().catch((error: unknown) =>
+        setNotice(error instanceof Error ? error.message : "Imeshindikana kupakia taarifa."),
+      );
 
-    const timer = window.setInterval(() => void load(), 15000);
-    const refresh = () => void load();
+    void refreshWithdrawalData();
 
-    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refreshWithdrawalData, 15000);
+
+    window.addEventListener("focus", refreshWithdrawalData);
 
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", refreshWithdrawalData);
     };
   }, [load]);
 
