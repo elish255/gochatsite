@@ -91,10 +91,10 @@ function AccountAccessRedirect() {
   useEffect(() => {
     let active = true;
 
-    void platform.auth.getUser().then(({ data: { user } }) => {
+    void platform.auth.getSession().then(({ data: { session } }) => {
       if (active) {
         void nav({
-          to: user ? "/" : "/register",
+          to: session?.user ? "/" : "/register",
           replace: true,
         });
       }
@@ -137,8 +137,9 @@ function UpgradePaymentPage({
 
     (async () => {
       const {
-        data: { user },
-      } = await platform.auth.getUser();
+        data: { session },
+      } = await platform.auth.getSession();
+      const user = session?.user ?? null;
 
       if (!user) {
         if (active) {

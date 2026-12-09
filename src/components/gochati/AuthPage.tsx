@@ -76,7 +76,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
           password,
         });
         if (loginError) throw new Error("Username au password si sahihi.");
-        const { data: { user } } = await platform.auth.getUser();
+        const { data: { session } } = await platform.auth.getSession();
+        const user = session?.user ?? null;
         const { data: account } = user
           ? await platform
               .from("gochati_users")
