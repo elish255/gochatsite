@@ -4,6 +4,7 @@ import { PasswordHelp } from "./AuthCallbacks";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { platform } from "@/integrations/supabase/platform";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { RegistrationSuccessDialog } from "./RegistrationSuccessDialog";
 
@@ -71,6 +72,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
         setSignupHasSession(Boolean(data.session));
         setSignupComplete(true);
       } else if (mode === "login") {
+        await supabase.auth.signOut({ scope: "local" });
         const { error: loginError } = await platform.auth.signInWithUsername({
           username: value("username").toLowerCase(),
           password,
