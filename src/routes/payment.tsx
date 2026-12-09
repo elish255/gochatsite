@@ -14,7 +14,23 @@ import {
 } from "@/components/ui/dialog";
 import { SupportButton } from "@/components/gochati/SupportButton";
 
+const PAYMENT_TYPES: readonly string[] = [
+  "activation",
+  "premium",
+  "vip",
+  "tax",
+];
+
 export const Route = createFileRoute("/payment")({
+  validateSearch: (search: Record<string, unknown>) => {
+    const requested = search["type"];
+    return {
+      type:
+        typeof requested === "string" && PAYMENT_TYPES.includes(requested)
+          ? (requested as PaymentType)
+          : null,
+    };
+  },
   component: PaymentPage,
 });
 
@@ -68,17 +84,9 @@ function getPaymentInfo(type: PaymentType, amount: number | null) {
 }
 
 function PaymentPage() {
-  const paymentType =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("type")
-      : null;
+  const { type: paymentType } = Route.useSearch();
 
-  if (
-    paymentType !== "activation" &&
-    paymentType !== "premium" &&
-    paymentType !== "vip" &&
-    paymentType !== "tax"
-  ) {
+  if (!paymentType) {
     return <AccountAccessRedirect />;
   }
 
