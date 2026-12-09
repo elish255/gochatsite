@@ -528,10 +528,12 @@ function UpgradePaymentPage({
 
         <h1>{info.title}</h1>
 
-        {paymentType === "activation" && (
+        {(paymentType === "activation" ||
+          paymentType === "premium" ||
+          paymentType === "vip") && (
           <p
             className="my-3 text-center text-4xl font-extrabold tracking-tight text-primary"
-            aria-label={`Kiasi cha activation: ${tzs(info.amount)}`}
+            aria-label={`Kiasi cha ${paymentType}: ${tzs(info.amount)}`}
           >
             {tzs(info.amount)}
           </p>
