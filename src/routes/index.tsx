@@ -12,12 +12,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Gochati.online inakuunganisha na watu duniani kwa mazungumzo, lugha na utamaduni. Chagua mtu wa kuchat naye na fungua dunia mpya.",
+          "Gochati.online inakuwezesha Kulipwa kwa mazungumzo, lugha na utamaduni. Chagua Mzungu wa Kumfundisha Kiswahili na Anza Kulipwa kwa Kuchat Nae.",
       },
       { name: "keywords", content: "Gochati.online, chat na wageni, lugha, utamaduni" },
       { name: "robots", content: "index, follow, max-image-preview:large" },
       { property: "og:title", content: "Gochati.Online — Chat na Wageni, Fungua Dunia mpya" },
-      { property: "og:description", content: "Gochati.online inakuunganisha na watu duniani kwa mazungumzo, lugha na utamaduni. Chagua mtu wa kuchat naye na fungua dunia mpya." },
+      { property: "og:description", content: "Gochati.online inakuwezesha Kulipwa kwa mazungumzo, lugha na utamaduni. Chagua Mzungu wa Kumfundisha Kiswahili na Anza Kulipwa kwa Kuchat Nae." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://gochati.online/" },
       { property: "og:site_name", content: "Gochati.online" },
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/")({
       { property: "og:image:alt", content: "Nembo ya Gochati.online" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Gochati.Online — Chat na Wageni, Fungua Dunia mpya" },
-      { name: "twitter:description", content: "Gochati.online inakuunganisha na watu duniani kwa mazungumzo, lugha na utamaduni. Chagua mtu wa kuchat naye na fungua dunia mpya." },
+      { name: "twitter:description", content: "Gochati.online inakuwezesha Kuchati na Wazungu Kiswahili na Kulipwa. Chagua mtu wa kuchat naye na anza Kulipwa." },
       { name: "twitter:image", content: "https://gochati.online/gochat/brand-original.png" },
     ],
   }),
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/")({
         alternateName: "Gochati",
         url: "https://gochati.online/",
         inLanguage: "sw",
-        description: "Gochati.online inakuunganisha na watu duniani kwa mazungumzo, lugha na utamaduni. Chagua mtu wa kuchat naye na fungua dunia mpya.",
+        description: "Gochati.online inakuwezesha Kulipwa kwa Kuwafundisha WAZUNGU KISWAHILI. Chagua Mzungu wa Kumfundisha Kiswahili na Uanze kulipwa.",
         publisher: {
           "@type": "Organization",
           name: "Gochati.online",
