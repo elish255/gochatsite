@@ -26,7 +26,7 @@ export async function sendRegistrationSms(phoneValue: string, username: string):
     return;
   }
 
-  const message = `HONGERA ${username} Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako sasa Uanze Kunufaika na Hii Fursa.`;
+  const message = `HONGERA ${username} Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako kwa 14500 sasa Uanze Kulipwa hadi 100,000 kwa siku.`;
 
   try {
     const response = await fetch(SPRINGTECH_ENDPOINT, {
