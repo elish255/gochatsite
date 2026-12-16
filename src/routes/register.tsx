@@ -7,7 +7,7 @@ export const Route = createFileRoute("/register")({
       { title: "Fungua Akaunti — Gochati" },
       {
         name: "description",
-        content: "Jisajili Gochati ili kuungana na watu kupitia mazungumzo, lugha na utamaduni.",
+        content: "Jisajili Gochati na Uanze Kuchati kiswahili na Kulipwa.",
       },
       { name: "robots", content: "index, follow, max-image-preview:large" },
     ],
