@@ -33,7 +33,7 @@ export function RegistrationSuccessDialog({
             HONGERA USAJILI WAKO UMEKAMILIKA
           </DialogTitle>
           <DialogDescription className="max-w-xs text-base leading-7">
-            Akaunti yako imetengenezwa kikamilifu. Sasa unaweza kuanza mazungumzo na kupata malipo.
+            Wezesha Account yako kwa 14500 na Uanze Kulipwa Kuanzia 100,000kwa siku.
           </DialogDescription>
           <p className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-extrabold tracking-wide text-primary">
             ANZA KUCHATI NA ULIPWE SASA
