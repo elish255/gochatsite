@@ -95,15 +95,22 @@ async function authRequest(body: Record<string, unknown>) {
     throw new Error(value.message || "Imeshindikana kuingia.");
   }
 
-  if (value.data?.session) {
-    const { error } = await supabase.auth.setSession(
-      value.data.session,
-    );
+  const requiresSession = body.action === "login";
+  if (requiresSession && !value.data?.session) {
+    throw new Error("Login haikukamilika. Tafadhali jaribu tena.");
+  }
 
+  if (value.data?.session) {
+    const { error } = await supabase.auth.setSession(value.data.session);
     if (error) throw error;
   }
 
-  return (await supabase.auth.getUser()).data.user;
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (requiresSession && !data.user) {
+    throw new Error("Session haikuthibitishwa. Tafadhali ingia tena.");
+  }
+  return data.user;
 }
 
 class Query implements PromiseLike<any> {

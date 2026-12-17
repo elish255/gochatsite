@@ -77,18 +77,36 @@ export function AuthPage({ mode }: { mode: Mode }) {
           username: value("username").toLowerCase(),
           password,
         });
-        if (loginError) throw new Error("Username au password si sahihi.");
-        const { data: { session } } = await platform.auth.getSession();
-        const user = session?.user ?? null;
-        const { data: account } = user
-          ? await platform
-              .from("gochati_users")
-              .select("account_status,activation_paid")
-              .eq("id", user.id)
-              .maybeSingle()
-          : { data: null };
-        if (hasActivationAccess(account)) await navigate({ to: "/", replace: true });
-        else window.location.replace("/payment?type=activation");
+        if (loginError) throw loginError;
+        const {
+          data: { session },
+          error: sessionError,
+        } = await platform.auth.getSession();
+        if (sessionError) {
+          throw new Error("Imeshindikana kuthibitisha session yako. Tafadhali jaribu tena.");
+        }
+        const user = session?.user;
+        if (!user) {
+          throw new Error("Login haikukamilika. Tafadhali jaribu tena.");
+        }
+
+        const { data: account, error: accountError } = await platform
+          .from("gochati_users")
+          .select("account_status,activation_paid")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (accountError) {
+          throw new Error("Imeshindikana kuthibitisha akaunti yako. Jaribu tena.");
+        }
+        if (!account) {
+          throw new Error("Akaunti haijapatikana. Wasiliana na huduma kwa wateja.");
+        }
+
+        if (hasActivationAccess(account)) {
+          await navigate({ to: "/", replace: true });
+        } else {
+          await navigate({ to: "/payment", search: { type: "activation" }, replace: true });
+        }
       } else if (mode === "forgot") {
         throw new Error(
           "Wasiliana na huduma kwa wateja ili kusaidiwa kurejesha password ya akaunti ya username.",
@@ -296,8 +314,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
         open={signupComplete}
         onContinue={() => {
           setSignupComplete(false);
-          if (signupHasSession) window.location.replace("/payment?type=activation");
-          else void navigate({ to: "/login", replace: true });
+          if (signupHasSession) {
+            void navigate({ to: "/payment", search: { type: "activation" }, replace: true });
+          } else {
+            void navigate({ to: "/login", replace: true });
+          }
         }}
       />
     </main>
