@@ -98,6 +98,7 @@ describe("Account screens", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "JISAJILI" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Ikiwa utaombwa kuthibitisha email/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "ENDELEA" }));
     await waitFor(() =>
       expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login", replace: true }),

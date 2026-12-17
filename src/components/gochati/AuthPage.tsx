@@ -78,7 +78,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
           password,
         });
         if (loginError) throw new Error("Username au password si sahihi.");
-        const { data: { session } } = await platform.auth.getSession();
+        const {
+          data: { session },
+        } = await platform.auth.getSession();
         const user = session?.user ?? null;
         const { data: account } = user
           ? await platform
@@ -294,6 +296,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
       </section>
       <RegistrationSuccessDialog
         open={signupComplete}
+        hasSession={signupHasSession}
         onContinue={() => {
           setSignupComplete(false);
           if (signupHasSession) window.location.replace("/payment?type=activation");

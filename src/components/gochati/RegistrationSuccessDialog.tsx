@@ -6,9 +6,11 @@ const confettiColors = ["teal", "gold", "blue", "pink", "green", "violet", "oran
 
 export function RegistrationSuccessDialog({
   open,
+  hasSession,
   onContinue,
 }: {
   open: boolean;
+  hasSession: boolean;
   onContinue: () => void;
 }) {
   return (
@@ -33,10 +35,12 @@ export function RegistrationSuccessDialog({
             HONGERA USAJILI WAKO UMEKAMILIKA
           </DialogTitle>
           <DialogDescription className="max-w-xs text-base leading-7">
-            Wezesha Account yako kwa 14500 na Uanze Kulipwa Kuanzia 100,000kwa siku.
+            {hasSession
+              ? "Wezesha Account yako kwa 14500 na Uanze Kulipwa Kuanzia 100,000kwa siku."
+              : "Akaunti yako imetengenezwa. Ikiwa utaombwa kuthibitisha email, fungua ujumbe uliotumwa kisha ingia kwa kutumia taarifa zako."}
           </DialogDescription>
           <p className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-extrabold tracking-wide text-primary">
-            ANZA KUCHATI NA ULIPWE SASA
+            {hasSession ? "ANZA KUCHATI NA ULIPWE SASA" : "THIBITISHA EMAIL AU ENDA KUINGIA"}
           </p>
           <Button
             variant="reference"
