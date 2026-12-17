@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   signup: vi.fn(),
   navigate: vi.fn(),
   recover: vi.fn(),
+  getSession: vi.fn(),
+  accountLookup: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
@@ -19,27 +21,41 @@ vi.mock("@/integrations/supabase/platform", () => ({
     auth: {
       signInWithUsername: mocks.login,
       signUp: mocks.signup,
+      getSession: mocks.getSession,
       getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }),
     },
     from: () => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: async () => ({
-            data: { account_status: "active", activation_paid: true },
-            error: null,
-          }),
+          maybeSingle: mocks.accountLookup,
         }),
       }),
     }),
   },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { resetPasswordForEmail: mocks.recover } },
+  supabase: {
+    auth: {
+      resetPasswordForEmail: mocks.recover,
+      signOut: vi.fn().mockResolvedValue({ error: null }),
+    },
+  },
 }));
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.getSession.mockResolvedValue({
+    data: { session: { user: { id: "user-1" } } },
+    error: null,
+  });
+  mocks.accountLookup.mockResolvedValue({
+    data: { account_status: "active", activation_paid: true },
+    error: null,
+  });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Account screens", () => {
   it("logs in with a username rather than an email", async () => {
@@ -52,9 +68,29 @@ describe("Account screens", () => {
     await waitFor(() =>
       expect(mocks.login).toHaveBeenCalledWith({ username: "amina", password: "example-password" }),
     );
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true });
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true }));
   });
-  it("takes a newly saved account straight to chat", async () => {
+  it("does not redirect when the login response has no persisted session", async () => {
+    mocks.login.mockResolvedValue({ error: null });
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    render(<AuthPage mode="login" />);
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "Amina" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "example-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "INGIA" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Login haikukamilika");
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("does not send users to payment when account verification fails", async () => {
+    mocks.login.mockResolvedValue({ error: null });
+    mocks.accountLookup.mockResolvedValue({ data: null, error: new Error("database unavailable") });
+    render(<AuthPage mode="login" />);
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "Amina" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "example-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "INGIA" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("kuthibitisha akaunti");
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("takes a newly saved account to activation payment", async () => {
     mocks.signup.mockResolvedValue({
       data: { session: { user: { id: "new-user" } } },
       error: null,
@@ -78,7 +114,13 @@ describe("Account screens", () => {
     expect(screen.getByText("ANZA KUCHATI NA ULIPWE SASA")).toBeInTheDocument();
     expect(mocks.navigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "ENDELEA" }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true }));
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: "/payment",
+        search: { type: "activation" },
+        replace: true,
+      }),
+    );
     expect(mocks.signup).toHaveBeenCalledWith(expect.objectContaining({ agreeTerms: true }));
   });
   it("lets accounts awaiting email confirmation continue to sign in", async () => {
@@ -104,20 +146,26 @@ describe("Account screens", () => {
     );
   });
 
-  it("opens email recovery from the login screen", async () => {
-    mocks.recover.mockResolvedValue({ error: null });
+  it("sends username-account password recovery by phone", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
     render(<AuthPage mode="login" />);
     fireEvent.click(screen.getByRole("button", { name: /Forgot password/ }));
-    fireEvent.change(screen.getByLabelText("Email ya kurejesha password"), {
-      target: { value: "amina@example.test" },
+    fireEvent.change(screen.getByLabelText("Namba ya simu"), {
+      target: { value: "0712345678" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Tuma kiungo cha password mpya" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tuma password mpya kwa SMS" }));
     await waitFor(() =>
-      expect(mocks.recover).toHaveBeenCalledWith(
-        "amina@example.test",
-        expect.objectContaining({ redirectTo: expect.stringContaining("/auth/callback") }),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/gochati-sms",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ action: "reset_password", phone: "0712345678" }),
+        }),
       ),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent("kiungo cha kurejesha password");
+    expect(await screen.findByRole("status")).toHaveTextContent("utapokea SMS");
   });
 });
