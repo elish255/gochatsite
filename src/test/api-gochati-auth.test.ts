@@ -34,6 +34,7 @@ describe("deployed signup endpoint SMS", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(registrationResponse), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ amount: 19500 }]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const response = mockResponse();
@@ -52,15 +53,18 @@ describe("deployed signup endpoint SMS", () => {
     );
 
     expect(response.status).toHaveBeenCalledWith(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain(
+      "/rest/v1/gochati_payment_prices?purpose=eq.activation&select=amount&limit=1",
+    );
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
       "https://sms.springtech.co.tz/api/v1/vendor/message/send",
     );
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
       senderId: "GOCHATI",
       messageType: "text",
       message:
-        "HONGERA amina Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako sasa Uanze Kunufaika na Hii Fursa.",
+        "HONGERA amina Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako kwa TSh 19,500 sasa Uanze Kulipwa hadi 100,000 kwa siku.",
       contacts: "+255712345678",
     });
   });

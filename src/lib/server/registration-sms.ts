@@ -11,6 +11,37 @@ function normalizePhone(value: string): string | null {
   return null;
 }
 
+async function getActivationFee(): Promise<number | null> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const anonKey =
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !anonKey) return null;
+
+  try {
+    const url = new URL(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/gochati_payment_prices`);
+    url.searchParams.set("purpose", "eq.activation");
+    url.searchParams.set("select", "amount");
+    url.searchParams.set("limit", "1");
+
+    const response = await fetch(url, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error(`Activation fee lookup failed: ${response.status}`);
+
+    const rows = (await response.json()) as Array<{ amount?: unknown }>;
+    const amount = Number(rows[0]?.amount);
+    return Number.isSafeInteger(amount) && amount >= 100 && amount <= 10_000_000 ? amount : null;
+  } catch (error) {
+    console.error("Activation fee lookup failed", error);
+    return null;
+  }
+}
+
 export async function sendRegistrationSms(phoneValue: string, username: string): Promise<void> {
   const phone = normalizePhone(phoneValue);
   const apiKey = process.env.SPRINGTECH_API_KEY || "";
@@ -26,7 +57,12 @@ export async function sendRegistrationSms(phoneValue: string, username: string):
     return;
   }
 
-  const message = `HONGERA ${username} Usajili wako wa GOCHATI umekamilika, Wezesha Account Yako kwa 14500 sasa Uanze Kulipwa hadi 100,000 kwa siku.`;
+  const activationFee = await getActivationFee();
+  const activationMessage =
+    activationFee === null
+      ? "Wezesha Account Yako sasa Uanze Kulipwa hadi 100,000 kwa siku."
+      : `Wezesha Account Yako kwa TSh ${activationFee.toLocaleString("en-US")} sasa Uanze Kulipwa hadi 100,000 kwa siku.`;
+  const message = `HONGERA ${username} Usajili wako wa GOCHATI umekamilika, ${activationMessage}`;
 
   try {
     const response = await fetch(SPRINGTECH_ENDPOINT, {
