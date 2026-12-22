@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import useSWR from "swr";
 import { supabase } from "@/integrations/supabase/client";
-import { platform } from "@/integrations/supabase/platform";
 
 const ACTIVATION_FEE_KEY = "gochati-activation-fee";
 
 async function fetchActivationFee() {
-  const { data, error } = await platform
+  const { data, error } = await supabase
     .from("gochati_payment_prices")
     .select("amount")
     .eq("purpose", "activation")
@@ -19,9 +18,11 @@ async function fetchActivationFee() {
 }
 
 export function useActivationFee(enabled = true) {
-  const { data, mutate } = useSWR(enabled ? ACTIVATION_FEE_KEY : null, fetchActivationFee, {
-    revalidateOnMount: true,
-  });
+  const { data, error, isLoading, mutate } = useSWR(
+    enabled ? ACTIVATION_FEE_KEY : null,
+    fetchActivationFee,
+    { revalidateOnMount: true, keepPreviousData: true },
+  );
 
   useEffect(() => {
     if (!enabled || typeof supabase.channel !== "function") return;
@@ -48,5 +49,9 @@ export function useActivationFee(enabled = true) {
     };
   }, [enabled, mutate]);
 
-  return data;
+  return {
+    amount: data,
+    isLoading,
+    retry: () => mutate(),
+  };
 }

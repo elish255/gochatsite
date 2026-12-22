@@ -9,7 +9,7 @@ export function SignupPromptDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const activationFee = useActivationFee(open);
+  const { amount: activationFee, isLoading, retry } = useActivationFee(open);
   const amount = activationFee?.toLocaleString("en-US");
 
   return (
@@ -44,9 +44,20 @@ export function SignupPromptDialog({
               >
                 {amount}
               </strong>
-            ) : (
+            ) : isLoading ? (
               <span role="status" className="text-sm text-muted-foreground">
                 Inapakia ada ya sasa...
+              </span>
+            ) : (
+              <span role="alert" className="text-sm text-muted-foreground">
+                Kiasi hakipatikani.{" "}
+                <button
+                  type="button"
+                  onClick={() => void retry()}
+                  className="font-semibold text-primary underline"
+                >
+                  Jaribu tena
+                </button>
               </span>
             )}
           </div>

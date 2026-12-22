@@ -8,11 +8,22 @@ const benefits = [
   "Upate huduma zote za GOCHATI.",
 ];
 
-export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const activationFee = useActivationFee(open);
+export function ActivationRequiredDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { amount: activationFee, isLoading, retry } = useActivationFee(open);
 
   return (
-    <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) onClose();
+      }}
+    >
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] gap-0 overflow-y-auto rounded-[2rem] border-primary/30 bg-card p-6 text-center sm:max-w-sm sm:p-7">
         <div className="grad-brand mx-auto flex size-16 items-center justify-center rounded-2xl text-on-color shadow-lg">
           <Lock className="size-7" aria-hidden="true" />
@@ -22,12 +33,28 @@ export function ActivationRequiredDialog({ open, onClose }: { open: boolean; onC
         </DialogTitle>
         <DialogDescription className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground">
           Umefikia mwisho wa mazungumzo ya bure. Lipia Activation Fee ya{" "}
-          {activationFee === undefined ? (
-            <span role="status" className="inline-block h-4 w-24 animate-pulse rounded bg-muted align-middle">
+          {activationFee !== undefined ? (
+            <strong className="font-bold text-foreground">
+              TSh {activationFee.toLocaleString("en-US")} Tu
+            </strong>
+          ) : isLoading ? (
+            <span
+              role="status"
+              className="inline-block h-4 w-24 animate-pulse rounded bg-muted align-middle"
+            >
               <span className="sr-only">Inapakia kiasi cha malipo</span>
             </span>
           ) : (
-            <strong className="font-bold text-foreground">TSh {activationFee.toLocaleString("en-US")} Tu</strong>
+            <span role="alert" className="text-muted-foreground">
+              kiasi hakipatikani.{" "}
+              <button
+                type="button"
+                onClick={() => void retry()}
+                className="font-semibold text-primary underline"
+              >
+                Jaribu tena
+              </button>
+            </span>
           )}{" "}
           ili:
         </DialogDescription>

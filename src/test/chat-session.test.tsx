@@ -6,7 +6,12 @@ import { chatExchangePrice } from "@/lib/chat-exchange-prices";
 import { chatOpening } from "@/lib/chat-personas";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), getUser: vi.fn(), getSession: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  getUser: vi.fn(),
+  getSession: vi.fn(),
+  getActivationFee: vi.fn(),
+}));
 vi.mock("@/integrations/supabase/platform", () => ({
   platform: {
     auth: { getUser: mocks.getUser },
@@ -16,6 +21,11 @@ vi.mock("@/integrations/supabase/platform", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: mocks.getSession },
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: mocks.getActivationFee }),
+      }),
+    }),
   },
 }));
 const person = { id: 1, name: "Mia", photo: "/avatar.jpg", flag: "GB" };
@@ -45,6 +55,7 @@ beforeEach(() => {
     error: null,
   });
   mocks.rpc.mockResolvedValue({ data: sessionId });
+  mocks.getActivationFee.mockResolvedValue({ data: { amount: 16000 }, error: null });
   vi.stubGlobal(
     "fetch",
     vi.fn().mockImplementation(() =>
@@ -157,10 +168,15 @@ it("allows a guest two demo messages, then requires registration", async () => {
     "href",
     "/login",
   );
+  vi.useRealTimers();
   fireEvent.click(screen.getByRole("button", { name: "JISAJILI SASA" }));
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   expect(screen.getByText("KABLA YA KUENDELEA")).toBeInTheDocument();
   expect(screen.getByText("MTAJI UNAOHITAJIKA")).toBeInTheDocument();
-  expect(screen.getByText("Inapakia ada ya sasa...")).toBeInTheDocument();
+  expect(await screen.findByText("16,000")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /JISAJILI SASA/ })).toHaveAttribute("href", "/register");
   expect(input).toBeDisabled();
   expect(fetchMock).not.toHaveBeenCalled();
