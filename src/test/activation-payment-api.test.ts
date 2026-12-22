@@ -63,6 +63,8 @@ beforeEach(() => {
     "SUPABASE_SERVICE_ROLE_KEY",
     "SPLASHPAY_API_KEY",
     "SPLASHPAY_API_SECRET",
+    "DALIPAY_PUBLIC_KEY",
+    "DALIPAY_SECRET_KEY",
   ])
     vi.stubEnv(key, "test");
 });
@@ -89,6 +91,11 @@ async function invoke() {
   );
   return status;
 }
+it("rejects the old hardcoded activation fee when admin sets a different amount", async () => {
+  mocks.priceAmount = 22000;
+  expect(await invoke()).toBe(400);
+  expect(mocks.insert).not.toHaveBeenCalled();
+});
 it("rejects activation payment creation while disabled", async () => {
   expect(await invoke()).toBe(409);
   expect(mocks.insert).not.toHaveBeenCalled();

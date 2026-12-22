@@ -1,6 +1,6 @@
 import { ArrowRight, Mail, ShieldCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DEFAULT_ACTIVATION_FEE, useActivationFee } from "@/lib/use-activation-fee";
+import { useActivationFee } from "@/lib/use-activation-fee";
 
 export function SignupPromptDialog({
   open,
@@ -10,7 +10,7 @@ export function SignupPromptDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const activationFee = useActivationFee(open);
-  const amount = (activationFee ?? DEFAULT_ACTIVATION_FEE).toLocaleString("en-US");
+  const amount = activationFee?.toLocaleString("en-US");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -37,12 +37,18 @@ export function SignupPromptDialog({
             <span className="mb-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[0.65rem] font-black tracking-wider text-primary">
               TSH
             </span>
-            <strong
-              className="text-4xl font-black leading-none tracking-tight text-foreground"
-              aria-live="polite"
-            >
-              {amount}
-            </strong>
+            {amount ? (
+              <strong
+                className="text-4xl font-black leading-none tracking-tight text-foreground"
+                aria-live="polite"
+              >
+                {amount}
+              </strong>
+            ) : (
+              <span role="status" className="text-sm text-muted-foreground">
+                Inapakia ada ya sasa...
+              </span>
+            )}
           </div>
         </div>
         <div className="mt-4 flex items-start gap-3 rounded-2xl border border-border bg-secondary/60 p-4 text-left">

@@ -73,7 +73,6 @@ async function sendAdminPush(admin: any, title: string, body: string) {
 }
 
 const PAYMENT_AMOUNTS: Record<string, number> = {
-  activation: 16000,
   premium: 32000,
   vip: 35500,
   tax: 50000,
@@ -276,12 +275,7 @@ export default async function handler(req: any, res: any) {
         });
       }
 
-      if (
-        !Object.prototype.hasOwnProperty.call(
-          PAYMENT_AMOUNTS,
-          purpose
-        )
-      ) {
+      if (!["activation", "premium", "vip", "tax"].includes(purpose)) {
         return send(res, 400, {
           message: "Kiasi cha malipo si sahihi.",
         });
@@ -318,11 +312,21 @@ export default async function handler(req: any, res: any) {
 
       const userOverride =
         purpose === "vip" ? Number(profile.vip_amount_override) : 0;
+      const configuredAmount = Number(priceRow?.amount);
+      if (
+        purpose === "activation" &&
+        (!Number.isInteger(configuredAmount) || configuredAmount <= 0)
+      ) {
+        return send(res, 503, {
+          message:
+            "Ada ya activation haijawekwa. Tafadhali wasiliana na msimamizi.",
+        });
+      }
       const expectedAmount =
         userOverride > 0
           ? userOverride
-          : Number(priceRow?.amount) > 0
-            ? Number(priceRow?.amount)
+          : Number.isInteger(configuredAmount) && configuredAmount > 0
+            ? configuredAmount
             : PAYMENT_AMOUNTS[purpose];
 
       if (amount !== expectedAmount) {

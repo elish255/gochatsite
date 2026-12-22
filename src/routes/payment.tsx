@@ -36,8 +36,7 @@ export const Route = createFileRoute("/payment")({
 
 type PaymentType = "activation" | "premium" | "vip" | "tax";
 
-const DEFAULT_AMOUNTS: Record<PaymentType, number> = {
-  activation: 16000,
+const DEFAULT_AMOUNTS: Partial<Record<PaymentType, number>> = {
   premium: 32000,
   vip: 35500,
   tax: 50000,
@@ -177,18 +176,18 @@ function UpgradePaymentPage({
       const globalPrice = Number(priceRow?.amount);
       if (override > 0) setAmount(override);
       else if (globalPrice > 0) setAmount(globalPrice);
-      else setAmount(DEFAULT_AMOUNTS[paymentType]);
+      else if (paymentType !== "activation") setAmount(DEFAULT_AMOUNTS[paymentType] ?? null);
 
-      if (paymentType === "vip" && !(override > 0)) {
+      if ((paymentType === "vip" && !(override > 0)) || paymentType === "activation") {
         priceChannel = supabase
-          .channel("gochati-vip-payment-price")
+          .channel(`gochati-${paymentType}-payment-price`)
           .on(
             "postgres_changes",
             {
               event: "UPDATE",
               schema: "public",
               table: "gochati_payment_prices",
-              filter: "purpose=eq.vip",
+              filter: `purpose=eq.${paymentType}`,
             },
             (payload) => {
               const nextAmount = Number(payload.new["amount"]);

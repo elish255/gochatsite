@@ -160,7 +160,7 @@ it("allows a guest two demo messages, then requires registration", async () => {
   fireEvent.click(screen.getByRole("button", { name: "JISAJILI SASA" }));
   expect(screen.getByText("KABLA YA KUENDELEA")).toBeInTheDocument();
   expect(screen.getByText("MTAJI UNAOHITAJIKA")).toBeInTheDocument();
-  expect(screen.getByText("16,000")).toBeInTheDocument();
+  expect(screen.getByText("Inapakia ada ya sasa...")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /JISAJILI SASA/ })).toHaveAttribute("href", "/register");
   expect(input).toBeDisabled();
   expect(fetchMock).not.toHaveBeenCalled();
