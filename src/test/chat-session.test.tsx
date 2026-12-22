@@ -47,16 +47,14 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: sessionId });
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockImplementation(() =>
-        Response.json({
-          reply: "Habari! Una swali gani kuhusu muziki?",
-          balance: 10000,
-          messageCount: 1,
-          rewarded: false,
-        }),
-      ),
+    vi.fn().mockImplementation(() =>
+      Response.json({
+        reply: "Habari! Una swali gani kuhusu muziki?",
+        balance: 10000,
+        messageCount: 1,
+        rewarded: false,
+      }),
+    ),
   );
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -144,14 +142,26 @@ it("allows a guest two demo messages, then requires registration", async () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3100);
     });
-    expect(screen.getByText(index === 0
-      ? "Asante kwa ujumbe wako! Mimi ni Mia. Ungependa kuzungumza kuhusu nini?"
-      : "Nimefurahia mazungumzo haya ya majaribio. Jisajili ili uendelee kuchat na Mia.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        index === 0
+          ? "Asante kwa ujumbe wako! Mimi ni Mia. Ungependa kuzungumza kuhusu nini?"
+          : "Nimefurahia mazungumzo haya ya majaribio. Jisajili ili uendelee kuchat na Mia.",
+      ),
+    ).toBeInTheDocument();
   }
 
   expect(screen.getByRole("heading", { name: "Endelea Kuchat na Kulipwa" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "JISAJILI SASA" })).toHaveAttribute("href", "/register");
-  expect(screen.getByRole("link", { name: "Tayari una akaunti? Ingia" })).toHaveAttribute("href", "/login");
+  expect(screen.getByRole("button", { name: "JISAJILI SASA" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Tayari una akaunti? Ingia" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "JISAJILI SASA" }));
+  expect(screen.getByText("KABLA YA KUENDELEA")).toBeInTheDocument();
+  expect(screen.getByText("MTAJI UNAOHITAJIKA")).toBeInTheDocument();
+  expect(screen.getByText("16,000")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /JISAJILI SASA/ })).toHaveAttribute("href", "/register");
   expect(input).toBeDisabled();
   expect(fetchMock).not.toHaveBeenCalled();
   expect(mocks.getSession).not.toHaveBeenCalled();
@@ -209,7 +219,11 @@ it("credits each complete exchange without starting a countdown", async () => {
     expect(onPaid).toHaveBeenCalledTimes(messageNumber === 10 ? 1 : 0);
   }
 
-  expect(screen.getByText("Malipo ya TZS 48,500 yameongezwa kwenye salio lako. Fungua chat mpya kuendelea.")).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Malipo ya TZS 48,500 yameongezwa kwenye salio lako. Fungua chat mpya kuendelea.",
+    ),
+  ).toBeInTheDocument();
   expect(screen.queryByText(/meseji \d+|baada ya kukamilisha/i)).not.toBeInTheDocument();
   expect(input).toBeDisabled();
 });

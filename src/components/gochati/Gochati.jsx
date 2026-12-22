@@ -13,6 +13,7 @@ import { jsx as reactJsx, jsxs as reactJsxs, Fragment } from "react/jsx-runtime"
 import { Button } from "@/components/ui/button";
 import { ActivationRequiredDialog } from "./ActivationRequiredDialog";
 import { GuestSignupDialog } from "./GuestSignupDialog";
+import { SignupPromptDialog } from "./SignupPromptDialog";
 
 const FREE_MESSAGES_BEFORE_ACTIVATION = 2;
 import { logoUrl, portraits, portraitFallback } from "@/lib/gochati-media";
@@ -513,6 +514,7 @@ function se({ person: e, kind: t, onClose: n, active = false }) {
     s = (0, l.useRef)(null),
     c = (0, l.useRef)(null),
     [u, d] = (0, l.useState)(!1),
+    [signupPromptOpen, setSignupPromptOpen] = (0, l.useState)(false),
     f = () => {
       (c.current?.getTracks().forEach((e) => e.stop()),
         (c.current = null),
@@ -607,16 +609,18 @@ function se({ person: e, kind: t, onClose: n, active = false }) {
                   !active && (0, K.jsxs)(`div`, {
                     className: `mt-4 flex w-full flex-col gap-2`,
                     children: [
-                      (0, K.jsx)(`a`, {
-                        href: L || `/register`,
-                        className: `grad-withdraw block w-full rounded-xl px-4 py-3 text-center text-sm font-bold text-on-color`,
-                        children: `Fungua Account Hapa`,
+                      (0, K.jsx)(`button`, {
+                        type: `button`,
+                        onClick: () => setSignupPromptOpen(true),
+                        className: `grad-withdraw signup-bounce block w-full rounded-xl px-4 py-3 text-center text-sm font-bold text-on-color`,
+                        children: `GUSA HAPA KUJISAJILI`,
                       }),
                       (0, K.jsx)(`a`, {
                         href: `/login`,
                         className: `block w-full rounded-xl border border-border bg-card px-4 py-3 text-center text-sm font-bold text-foreground`,
                         children: `Ingia Hapa`,
                       }),
+                      signupPromptOpen && (0, K.jsx)(SignupPromptDialog, { open: true, onOpenChange: setSignupPromptOpen }),
                     ],
                   }),
                 ],
@@ -839,7 +843,8 @@ function de() {
     [notifications, setNotifications] = (0, l.useState)([]),
     [bannerNotification, setBannerNotification] = (0, l.useState)(null),
     [announcementNotification, setAnnouncementNotification] = (0, l.useState)(null),
-    [notificationOpen, setNotificationOpen] = (0, l.useState)(false);
+    [notificationOpen, setNotificationOpen] = (0, l.useState)(false),
+    [signupPromptOpen, setSignupPromptOpen] = (0, l.useState)(false);
   const [visitorList, setVisitorList] = (0, l.useState)(() => re.map((person, index) => ({ ...person, online: index % 4 !== 0 })));
   const onlineVisitorCount = visitorList.reduce((count, person) => count + Number(person.online), 0);
   ((0, l.useEffect)(() => {
@@ -1030,6 +1035,7 @@ function de() {
     className: `gochati-home min-h-screen bg-background pb-10`,
     children: [
       (0, K.jsx)(WithdrawalUpgradeReminder, { eligible: accountReady && accountActive && !isPremium && !isVip && i >= 100000 }),
+      (0, K.jsx)(SignupPromptDialog, { open: signupPromptOpen, onOpenChange: setSignupPromptOpen }),
       m &&
         (0, K.jsx)(`div`, {
           className: `fixed left-1/2 top-3 z-[90] w-[94%] max-w-md -translate-x-1/2`,
@@ -1160,7 +1166,7 @@ function de() {
             className: `home-join-cta mt-4`,
             "aria-label": `Jiunge na Gochati`,
             children: [
-              (0, K.jsx)(`a`, { href: L, className: `home-join-button`, children: `GUSA HAPA KUJISAJILI` }),
+              (0, K.jsx)(`button`, { type: `button`, onClick: () => setSignupPromptOpen(true), className: `home-join-button`, children: `GUSA HAPA KUJISAJILI` }),
               (0, K.jsxs)(`p`, { className: `home-join-note`, children: [`Tayari una akaunti? `, (0, K.jsx)(`a`, { href: `/login`, className: `font-bold text-primary`, children: `Ingia hapa` })] }),
             ],
           }),
