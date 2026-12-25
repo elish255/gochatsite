@@ -1,6 +1,7 @@
 import { ArrowRight, PartyPopper, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useActivationFee } from "@/lib/use-activation-fee";
 
 const confettiColors = ["teal", "gold", "blue", "pink", "green", "violet", "orange", "mint"];
 
@@ -13,6 +14,11 @@ export function RegistrationSuccessDialog({
   hasSession: boolean;
   onContinue: () => void;
 }) {
+  const { amount: activationFee } = useActivationFee(open && hasSession);
+  const activationText = activationFee
+    ? `Wezesha Account yako kwa ${activationFee.toLocaleString("en-US")}`
+    : "Wezesha Account yako";
+
   return (
     <Dialog open={open}>
       <DialogContent
@@ -36,7 +42,7 @@ export function RegistrationSuccessDialog({
           </DialogTitle>
           <DialogDescription className="max-w-xs text-base leading-7">
             {hasSession
-              ? "Wezesha Account yako kwa 14500 na Uanze Kulipwa Kuanzia 100,000kwa siku."
+              ? `${activationText} na Uanze Kulipwa Kuanzia 100,000 kwa siku.`
               : "Akaunti yako imetengenezwa. Ikiwa utaombwa kuthibitisha email, fungua ujumbe uliotumwa kisha ingia kwa kutumia taarifa zako."}
           </DialogDescription>
           <p className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-extrabold tracking-wide text-primary">
