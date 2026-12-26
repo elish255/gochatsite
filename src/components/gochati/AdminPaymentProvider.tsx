@@ -11,13 +11,14 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 
-type PaymentProvider = "splashpay" | "dalipay";
+type PaymentProvider = "splashpay" | "dalipay" | "noripesa";
 
-const PROVIDERS: PaymentProvider[] = ["splashpay", "dalipay"];
+const PROVIDERS: PaymentProvider[] = ["splashpay", "dalipay", "noripesa"];
 
 const PROVIDER_LABELS: Record<PaymentProvider, string> = {
   splashpay: "SplashPay",
   dalipay: "Dalipay",
+  noripesa: "Noripesa",
 };
 
 export function AdminPaymentProvider() {
@@ -55,7 +56,9 @@ export function AdminPaymentProvider() {
     setBusy(false);
     setPending(null);
     if (error || !data) {
-      setMessage("Imeshindwa kuhifadhi. Provider haijabadilishwa; pakia ukurasa upya kuthibitisha.");
+      setMessage(
+        "Imeshindwa kuhifadhi. Provider haijabadilishwa; pakia ukurasa upya kuthibitisha.",
+      );
       return;
     }
     const saved = data.active_provider as PaymentProvider;
@@ -67,8 +70,7 @@ export function AdminPaymentProvider() {
     <section className="card-soft mt-4 space-y-3 p-4" aria-label="Provider ya malipo">
       <h2 className="text-xl font-bold">Provider ya malipo</h2>
       <p>
-        Hali ya sasa:{" "}
-        <strong>{provider ? PROVIDER_LABELS[provider] : "Haijathibitishwa"}</strong>
+        Hali ya sasa: <strong>{provider ? PROVIDER_LABELS[provider] : "Haijathibitishwa"}</strong>
       </p>
       <p className="text-sm text-muted-foreground">
         Malipo mapya yatapitia provider utakayochagua. Malipo yaliyoanza awali yataendelea
@@ -85,7 +87,9 @@ export function AdminPaymentProvider() {
               disabled={provider === null || busy || isActive}
               onClick={() => setPending(option)}
             >
-              {isActive ? `${PROVIDER_LABELS[option]} (inatumika)` : `Tumia ${PROVIDER_LABELS[option]}`}
+              {isActive
+                ? `${PROVIDER_LABELS[option]} (inatumika)`
+                : `Tumia ${PROVIDER_LABELS[option]}`}
             </Button>
           );
         })}

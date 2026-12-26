@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   paymentInsert: vi.fn(),
   priceAmount: 16000,
+  provider: "splashpay",
   status: "inactive",
 }));
 vi.mock("../../src/lib/server/activation-policy.js", () => ({
@@ -34,7 +35,21 @@ vi.mock("@supabase/supabase-js", () => ({
                 }
               : table === "gochati_payment_prices"
                 ? { amount: mocks.priceAmount }
-                : null,
+                : table === "gochati_payment_provider_settings"
+                  ? { active_provider: mocks.provider }
+                  : table === "gochati_payments"
+                    ? {
+                        id: "payment-1",
+                        user_id: "user-1",
+                        amount: 49500,
+                        status: "processing",
+                        order_id: "INV-test",
+                        provider_reference: "NORI-REF-1",
+                        purpose: "vip",
+                        currency: "TZS",
+                        provider: "noripesa",
+                      }
+                    : null,
           error: null,
         }),
         insert: (values: unknown) => {
@@ -54,6 +69,7 @@ vi.mock("@supabase/supabase-js", () => ({
 import handler from "../../api/gochati-payment";
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.provider = "splashpay";
   mocks.status = "inactive";
   mocks.priceAmount = 16000;
   mocks.enabled.mockResolvedValue(false);
@@ -65,6 +81,7 @@ beforeEach(() => {
     "SPLASHPAY_API_SECRET",
     "DALIPAY_PUBLIC_KEY",
     "DALIPAY_SECRET_KEY",
+    "NORIPESA_API_KEY",
   ])
     vi.stubEnv(key, "test");
 });
@@ -152,5 +169,99 @@ it("uses the current global VIP price for the payment push", async () => {
   const [, request] = fetchMock.mock.calls[0] as [string, RequestInit];
   expect(JSON.parse(String(request.body))).toEqual(
     expect.objectContaining({ amount: 49500, currency: "TZS" }),
+  );
+});
+
+it("routes new payment pushes through Noripesa when selected by admin", async () => {
+  mocks.status = "active";
+  mocks.provider = "noripesa";
+  mocks.priceAmount = 49500;
+  mocks.enabled.mockResolvedValue(true);
+  const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => ({
+    ok: true,
+    status: 202,
+    json: async () => ({
+      status: "success",
+      data: { reference: "NORI-REF-1", status: "pending" },
+    }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "create", purpose: "vip", amount: 49500, phone: "255712345678" },
+    },
+    res,
+  );
+
+  expect(status).toBe(200);
+  expect(mocks.paymentInsert).toHaveBeenCalledWith(
+    expect.objectContaining({ amount: 49500, purpose: "vip", provider: "noripesa" }),
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    "https://noripesa.com/api/v1/collect",
+    expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({
+        Authorization: "Bearer test",
+        "Idempotency-Key": expect.any(String),
+      }),
+      body: expect.stringContaining('"merchant_reference"'),
+    }),
+  );
+});
+
+it("checks Noripesa status and activates only a matching confirmed payment", async () => {
+  const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      status: "success",
+      data: {
+        reference: "NORI-REF-1",
+        merchant_reference: "INV-test",
+        status: "success",
+        amount: 49500,
+        currency: "TZS",
+      },
+    }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "status", reference: "INV-test" },
+    },
+    res,
+  );
+
+  expect(status).toBe(200);
+  expect(res.json).toHaveBeenCalledWith({ payment_status: "success", reference: "INV-test" });
+  expect(fetchMock).toHaveBeenCalledWith(
+    "https://noripesa.com/api/v1/status",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ reference: "NORI-REF-1" }),
+    }),
   );
 });

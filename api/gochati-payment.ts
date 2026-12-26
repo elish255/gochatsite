@@ -26,14 +26,17 @@ const DALIPAY_PROVIDER_BY_PREFIX: Record<string, string> = {
 const dalipayNetworkFor = (phone: string) =>
   DALIPAY_PROVIDER_BY_PREFIX[phone.slice(3, 5)] || null;
 
-async function activePaymentProvider(admin: any): Promise<"splashpay" | "dalipay"> {
+async function activePaymentProvider(admin: any): Promise<"splashpay" | "dalipay" | "noripesa"> {
   const { data, error } = await admin
     .from("gochati_payment_provider_settings")
     .select("active_provider")
     .eq("id", true)
     .maybeSingle();
   if (error) throw error;
-  return data?.active_provider === "dalipay" ? "dalipay" : "splashpay";
+  if (data?.active_provider === "dalipay" || data?.active_provider === "noripesa") {
+    return data.active_provider;
+  }
+  return "splashpay";
 }
 
 const send = (
@@ -196,16 +199,9 @@ export default async function handler(req: any, res: any) {
     const apiSecret = process.env["SPLASHPAY_API_SECRET"];
     const dalipayPublicKey = process.env["DALIPAY_PUBLIC_KEY"];
     const dalipaySecretKey = process.env["DALIPAY_SECRET_KEY"];
+    const noripesaApiKey = process.env["NORIPESA_API_KEY"];
 
-    if (
-      !supabaseUrl ||
-      !anonKey ||
-      !serviceKey ||
-      !apiKey ||
-      !apiSecret ||
-      !dalipayPublicKey ||
-      !dalipaySecretKey
-    ) {
+    if (!supabaseUrl || !anonKey || !serviceKey) {
       console.error("Missing server payment configuration");
 
       return send(res, 500, {
@@ -436,6 +432,16 @@ export default async function handler(req: any, res: any) {
       }
 
       const provider = await activePaymentProvider(admin);
+      if (
+        (provider === "splashpay" && (!apiKey || !apiSecret)) ||
+        (provider === "dalipay" && (!dalipayPublicKey || !dalipaySecretKey)) ||
+        (provider === "noripesa" && !noripesaApiKey)
+      ) {
+        return send(res, 503, {
+          message: `Huduma ya malipo ya ${provider} haijawekwa sawa. Wasiliana na msimamizi.`,
+        });
+      }
+
       if (provider === "dalipay" && !dalipayNetworkFor(phone)) {
         return send(res, 400, {
           message:
@@ -491,6 +497,82 @@ export default async function handler(req: any, res: any) {
           "Gochati · Ombi jipya la malipo",
           `${profile.username || profile.full_name || "User"} ameanza kulipa TZS ${amount.toLocaleString("en-US")} kwa ${purpose.toUpperCase()} (${phone}).`
         );
+      }
+
+      if (provider === "noripesa") {
+        let response: Response;
+        try {
+          response = await fetch("https://noripesa.com/api/v1/collect", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${noripesaApiKey}`,
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "Idempotency-Key": reference,
+            },
+            body: JSON.stringify({
+              amount,
+              phone,
+              customer_name: profile.full_name || profile.username || "Gochati user",
+              customer_email: user.email || undefined,
+              merchant_reference: reference,
+              description: `Gochati ${purpose} payment`,
+            }),
+          });
+        } catch (error) {
+          console.error("Noripesa request outcome could not be confirmed", error);
+          await admin
+            .from("gochati_payments")
+            .update({ status: "processing" })
+            .eq("id", payment.id);
+          return send(res, 200, {
+            reference,
+            payment_status: "processing",
+            message: "Hali ya ombi haijathibitishwa. Usitume ombi jingine; angalia hali ya malipo.",
+          });
+        }
+
+        const responseData: any = await response.json().catch(() => ({}));
+        const result = responseData?.data || {};
+        const providerReference = result.reference;
+        const outcomeUnknown =
+          response.status === 502 && responseData?.code === "PROVIDER_OUTCOME_UNKNOWN";
+
+        if (outcomeUnknown) {
+          console.error("Noripesa payment outcome is unknown", responseData);
+          await admin
+            .from("gochati_payments")
+            .update({ status: "processing" })
+            .eq("id", payment.id);
+          return send(res, 200, {
+            reference,
+            payment_status: "processing",
+            message: "Ombi limetumwa lakini hali ya malipo haijathibitishwa. Angalia hali kabla ya kujaribu tena.",
+          });
+        }
+
+        if (!response.ok || responseData?.status !== "success" || !providerReference) {
+          console.error("Noripesa initiation failed", response.status, responseData);
+          await admin
+            .from("gochati_payments")
+            .update({ status: "failed" })
+            .eq("id", payment.id);
+          return send(res, 502, {
+            message: responseData?.message || "Imeshindikana kutuma ombi la malipo kupitia Noripesa.",
+          });
+        }
+
+        const initialStatus = normalizeStatus(result.status || "pending");
+        await admin
+          .from("gochati_payments")
+          .update({ status: initialStatus, provider_reference: providerReference })
+          .eq("id", payment.id);
+
+        return send(res, 200, {
+          reference,
+          payment_status: initialStatus,
+          message: responseData?.message || "Ombi la malipo limetumwa Noripesa.",
+        });
       }
 
       if (provider === "dalipay") {
@@ -667,6 +749,53 @@ export default async function handler(req: any, res: any) {
           payment_status: "success",
           reference,
         });
+      }
+
+      if (
+        (payment.provider === "splashpay" && (!apiKey || !apiSecret)) ||
+        (payment.provider === "dalipay" && (!dalipayPublicKey || !dalipaySecretKey)) ||
+        (payment.provider === "noripesa" && !noripesaApiKey)
+      ) {
+        return send(res, 503, { message: "Huduma ya uthibitishaji wa malipo haijawekwa sawa." });
+      }
+
+      if (payment.provider === "noripesa") {
+        const noripesaReference = payment.provider_reference || reference;
+        const response = await fetch("https://noripesa.com/api/v1/status", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${noripesaApiKey}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ reference: noripesaReference }),
+        });
+        const statusData: any = await response.json().catch(() => ({}));
+        const result = statusData?.data || statusData;
+
+        if (!response.ok || statusData?.status !== "success") {
+          console.error("Noripesa status check failed", response.status, statusData);
+          return send(res, 502, {
+            message: "Imeshindikana kuthibitisha malipo ya Noripesa kwa sasa.",
+          });
+        }
+
+        const returnedMerchantReference = String(result.merchant_reference || "");
+        if (
+          Number(result.amount) !== Number(payment.amount) ||
+          String(result.currency || "").toUpperCase() !== "TZS" ||
+          (returnedMerchantReference && returnedMerchantReference !== reference)
+        ) {
+          return send(res, 409, {
+            message: "Taarifa za malipo hazilingani. Wasiliana na huduma kwa wateja.",
+          });
+        }
+
+        const status = await syncPaymentStatus(admin, payment, {
+          status: result.status,
+          provider_reference: result.reference || noripesaReference,
+        });
+        return send(res, 200, { payment_status: status, reference });
       }
 
       if (payment.provider === "dalipay") {
