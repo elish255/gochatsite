@@ -116,17 +116,20 @@ it("validates booleans and restricts persisted fields", async () => {
   expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("activation_paid");
 });
 
-it("allows admins to switch payment provider to Noripesa", async () => {
-  const result = await invoke({
-    table: "gochati_payment_provider_settings",
-    operation: "update",
-    payload: { active_provider: "noripesa" },
-  });
-  expect(result).toEqual({ status: 200, value: { data: { active_provider: "noripesa" } } });
-  expect(mocks.update).toHaveBeenCalledWith(
-    expect.objectContaining({ active_provider: "noripesa", updated_by: "user-1" }),
-  );
-});
+it.each(["noripesa", "settlopay"])(
+  "allows admins to switch payment provider to %s",
+  async (provider) => {
+    const result = await invoke({
+      table: "gochati_payment_provider_settings",
+      operation: "update",
+      payload: { active_provider: provider },
+    });
+    expect(result).toEqual({ status: 200, value: { data: { active_provider: provider } } });
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ active_provider: provider, updated_by: "user-1" }),
+    );
+  },
+);
 it("rejects unsupported payment providers", async () => {
   const result = await invoke({
     table: "gochati_payment_provider_settings",

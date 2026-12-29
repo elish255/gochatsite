@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   paymentInsert: vi.fn(),
   priceAmount: 16000,
   provider: "splashpay",
+  paymentProvider: "noripesa",
+  paymentReference: "NORI-REF-1",
   status: "inactive",
 }));
 vi.mock("../../src/lib/server/activation-policy.js", () => ({
@@ -44,10 +46,11 @@ vi.mock("@supabase/supabase-js", () => ({
                         amount: 49500,
                         status: "processing",
                         order_id: "INV-test",
-                        provider_reference: "NORI-REF-1",
+                        provider_reference: mocks.paymentReference,
                         purpose: "vip",
                         currency: "TZS",
-                        provider: "noripesa",
+                        phone: "255712345678",
+                        provider: mocks.paymentProvider,
                       }
                     : null,
           error: null,
@@ -58,7 +61,13 @@ vi.mock("@supabase/supabase-js", () => ({
         },
         update: () => query,
         single: async () => ({
-          data: { id: "payment-1", order_id: "INV-test", purpose: "vip", user_id: "user-1" },
+          data: {
+            id: "payment-1",
+            order_id: "INV-test",
+            purpose: "vip",
+            user_id: "user-1",
+            amount: 49500,
+          },
           error: null,
         }),
       };
@@ -70,6 +79,8 @@ import handler from "../../api/gochati-payment";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.provider = "splashpay";
+  mocks.paymentProvider = "noripesa";
+  mocks.paymentReference = "NORI-REF-1";
   mocks.status = "inactive";
   mocks.priceAmount = 16000;
   mocks.enabled.mockResolvedValue(false);
@@ -82,6 +93,7 @@ beforeEach(() => {
     "DALIPAY_PUBLIC_KEY",
     "DALIPAY_SECRET_KEY",
     "NORIPESA_API_KEY",
+    "SETTLOPAY_SECRET_KEY",
   ])
     vi.stubEnv(key, "test");
 });
@@ -218,6 +230,215 @@ it("routes new payment pushes through Noripesa when selected by admin", async ()
       }),
       body: expect.stringContaining('"merchant_reference"'),
     }),
+  );
+});
+
+it("routes SettloPay pushes through the live API and returns its generated reference", async () => {
+  mocks.status = "active";
+  mocks.provider = "settlopay";
+  mocks.priceAmount = 49500;
+  mocks.enabled.mockResolvedValue(true);
+  const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+    const request = JSON.parse(String(options.body));
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({
+        id: "pi_settlo123",
+        ref: "PAYXYENP80MPB8X",
+        state: "PENDING_AUTH",
+        method: "mobile_money",
+        amount: request.amount,
+        merchant_reference: request.merchant_reference,
+        message: "Payment request sent",
+      }),
+    };
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "create", purpose: "vip", amount: 49500, phone: "255712345678" },
+    },
+    res,
+  );
+
+  expect(status).toBe(200);
+  expect(mocks.paymentInsert).toHaveBeenCalledWith(
+    expect.objectContaining({ amount: 49500, purpose: "vip", provider: "settlopay" }),
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    "https://api.settlopay.co.tz/v1/payments",
+    expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({
+        Authorization: "Bearer test",
+        "Settlo-Version": "2026-04-29",
+        "Idempotency-Key": expect.any(String),
+      }),
+    }),
+  );
+  const [, request] = fetchMock.mock.calls[0] as [string, RequestInit];
+  expect(JSON.parse(String(request.body))).toEqual(
+    expect.objectContaining({
+      amount: { value: 49500, currency: "TZS" },
+      method: "mobile_money",
+      method_data: { phone: "+255712345678" },
+      merchant_reference: expect.any(String),
+      statement_descriptor: "GOCHATI",
+      description: "Gochati vip payment",
+    }),
+  );
+  expect(res.json).toHaveBeenCalledWith(
+    expect.objectContaining({ payment_ref: "PAYXYENP80MPB8X", payment_status: "processing" }),
+  );
+});
+
+it("checks SettloPay status and only activates a matching confirmed payment", async () => {
+  mocks.paymentProvider = "settlopay";
+  mocks.paymentReference = "pi_settlo123";
+  const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      id: "pi_settlo123",
+      ref: "PAYXYENP80MPB8X",
+      state: "SUCCEEDED",
+      method: "mobile_money",
+      amount: { value: 49500, currency: "TZS" },
+      merchant_reference: "INV-test",
+    }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "status", reference: "INV-test" },
+    },
+    res,
+  );
+
+  expect(status).toBe(200);
+  expect(res.json).toHaveBeenCalledWith({
+    payment_status: "success",
+    reference: "INV-test",
+    payment_ref: "PAYXYENP80MPB8X",
+  });
+  expect(fetchMock).toHaveBeenCalledWith(
+    "https://api.settlopay.co.tz/v1/payments/pi_settlo123",
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        Authorization: "Bearer test",
+        "Settlo-Version": "2026-04-29",
+      }),
+    }),
+  );
+});
+
+it("retries an uncertain SettloPay create with the same idempotency key", async () => {
+  mocks.paymentProvider = "settlopay";
+  mocks.paymentReference = "";
+  const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+    const request = JSON.parse(String(options.body));
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({
+        id: "pi_retry123",
+        ref: "PAYXYENP80MPB8X",
+        state: "PENDING_AUTH",
+        method: "mobile_money",
+        amount: request.amount,
+        merchant_reference: request.merchant_reference,
+      }),
+    };
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "status", reference: "INV-test" },
+    },
+    res,
+  );
+
+  expect(status).toBe(200);
+  expect(res.json).toHaveBeenCalledWith(
+    expect.objectContaining({ payment_status: "processing", payment_ref: "PAYXYENP80MPB8X" }),
+  );
+  const [, request] = fetchMock.mock.calls[0] as [string, RequestInit];
+  expect(request.headers).toEqual(expect.objectContaining({ "Idempotency-Key": "INV-test" }));
+  expect(JSON.parse(String(request.body))).toEqual(
+    expect.objectContaining({ statement_descriptor: "GOCHATI" }),
+  );
+});
+
+it("rejects a SettloPay success response for a different merchant reference", async () => {
+  mocks.paymentProvider = "settlopay";
+  mocks.paymentReference = "pi_settlo123";
+  const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      id: "pi_settlo123",
+      state: "SUCCEEDED",
+      method: "mobile_money",
+      amount: { value: 49500, currency: "TZS" },
+      merchant_reference: "INV-another-payment",
+    }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  let status = 200;
+  const res = {
+    status: (code: number) => {
+      status = code;
+      return res;
+    },
+    json: vi.fn(),
+  };
+  await handler(
+    {
+      method: "POST",
+      headers: { authorization: "Bearer test" },
+      body: { action: "status", reference: "INV-test" },
+    },
+    res,
+  );
+
+  expect(status).toBe(409);
+  expect(res.json).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringContaining("hazijalingana") }),
   );
 });
 

@@ -26,14 +26,18 @@ const DALIPAY_PROVIDER_BY_PREFIX: Record<string, string> = {
 const dalipayNetworkFor = (phone: string) =>
   DALIPAY_PROVIDER_BY_PREFIX[phone.slice(3, 5)] || null;
 
-async function activePaymentProvider(admin: any): Promise<"splashpay" | "dalipay" | "noripesa"> {
+async function activePaymentProvider(admin: any): Promise<"splashpay" | "dalipay" | "noripesa" | "settlopay"> {
   const { data, error } = await admin
     .from("gochati_payment_provider_settings")
     .select("active_provider")
     .eq("id", true)
     .maybeSingle();
   if (error) throw error;
-  if (data?.active_provider === "dalipay" || data?.active_provider === "noripesa") {
+  if (
+    data?.active_provider === "dalipay" ||
+    data?.active_provider === "noripesa" ||
+    data?.active_provider === "settlopay"
+  ) {
     return data.active_provider;
   }
   return "splashpay";
@@ -48,6 +52,35 @@ const send = (
 const normalizeStatus = (value: unknown) =>
   String(value || "pending").toLowerCase();
 
+const normalizeSettloStatus = (value: unknown) => {
+  switch (String(value || "").toUpperCase()) {
+    case "SUCCEEDED":
+      return "success";
+    case "FAILED":
+    case "EXPIRED":
+    case "CANCELLED":
+    case "BLOCKED":
+    case "CHARGEBACK_LOST":
+      return "failed";
+    default:
+      return "processing";
+  }
+};
+
+const isSettloPaymentId = (value: unknown): value is string =>
+  typeof value === "string" && /^pi_[A-Za-z0-9]+$/.test(value);
+
+const matchesSettloPayment = (
+  result: any,
+  payment: any,
+  expectedId: string,
+  expectedReference: string,
+) =>
+  result?.id === expectedId &&
+  result?.merchant_reference === expectedReference &&
+  Number(result?.amount?.value) === Number(payment.amount) &&
+  String(result?.amount?.currency || "").toUpperCase() === "TZS" &&
+  result?.method === "mobile_money";
 
 async function sendAdminPush(admin: any, title: string, body: string) {
   const publicKey = process.env["VAPID_PUBLIC_KEY"];
@@ -200,6 +233,7 @@ export default async function handler(req: any, res: any) {
     const dalipayPublicKey = process.env["DALIPAY_PUBLIC_KEY"];
     const dalipaySecretKey = process.env["DALIPAY_SECRET_KEY"];
     const noripesaApiKey = process.env["NORIPESA_API_KEY"];
+    const settloPaySecretKey = process.env["SETTLOPAY_SECRET_KEY"];
 
     if (!supabaseUrl || !anonKey || !serviceKey) {
       console.error("Missing server payment configuration");
@@ -435,7 +469,8 @@ export default async function handler(req: any, res: any) {
       if (
         (provider === "splashpay" && (!apiKey || !apiSecret)) ||
         (provider === "dalipay" && (!dalipayPublicKey || !dalipaySecretKey)) ||
-        (provider === "noripesa" && !noripesaApiKey)
+        (provider === "noripesa" && !noripesaApiKey) ||
+        (provider === "settlopay" && !settloPaySecretKey)
       ) {
         return send(res, 503, {
           message: `Huduma ya malipo ya ${provider} haijawekwa sawa. Wasiliana na msimamizi.`,
@@ -497,6 +532,105 @@ export default async function handler(req: any, res: any) {
           "Gochati · Ombi jipya la malipo",
           `${profile.username || profile.full_name || "User"} ameanza kulipa TZS ${amount.toLocaleString("en-US")} kwa ${purpose.toUpperCase()} (${phone}).`
         );
+      }
+
+      if (provider === "settlopay") {
+        let response: Response;
+        try {
+          response = await fetch("https://api.settlopay.co.tz/v1/payments", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${settloPaySecretKey}`,
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "Settlo-Version": "2026-04-29",
+              "Idempotency-Key": reference,
+            },
+            body: JSON.stringify({
+              amount: { value: amount, currency: "TZS" },
+              method: "mobile_money",
+              method_data: { phone: `+${phone}` },
+              fee_bearer: "MERCHANT",
+              merchant_reference: reference,
+              statement_descriptor: "GOCHATI",
+              description: `Gochati ${purpose} payment`,
+            }),
+          });
+        } catch (error) {
+          console.error("SettloPay payment outcome could not be confirmed", error);
+          await admin
+            .from("gochati_payments")
+            .update({ status: "processing" })
+            .eq("id", payment.id);
+          return send(res, 200, {
+            reference,
+            payment_status: "processing",
+            message: "Hali ya ombi haijathibitishwa. Usitume ombi jingine; angalia hali ya malipo.",
+          });
+        }
+
+        const responseData: any = await response.json().catch(() => ({}));
+        const result = responseData?.data || responseData;
+        const providerId = isSettloPaymentId(result?.id) ? result.id : null;
+
+        if (!response.ok) {
+          console.error("SettloPay initiation returned an error", response.status, responseData?.code);
+          if (response.status === 409 || response.status >= 500) {
+            await admin
+              .from("gochati_payments")
+              .update({ status: "processing", provider_reference: providerId })
+              .eq("id", payment.id);
+            return send(res, 200, {
+              reference,
+              payment_status: "processing",
+              message: "Hali ya ombi haijathibitishwa. Usitume ombi jingine; angalia hali ya malipo.",
+            });
+          }
+
+          await admin
+            .from("gochati_payments")
+            .update({ status: "failed" })
+            .eq("id", payment.id);
+          return send(res, 502, {
+            message: responseData?.message || "Imeshindikana kutuma ombi la malipo kupitia SettloPay.",
+          });
+        }
+
+        if (
+          !providerId ||
+          !matchesSettloPayment(result, payment, providerId, reference)
+        ) {
+          console.error("SettloPay response did not match the saved payment", response.status);
+          await admin
+            .from("gochati_payments")
+            .update({ status: "processing", provider_reference: providerId })
+            .eq("id", payment.id);
+          return send(res, 200, {
+            reference,
+            payment_status: "processing",
+            message: "Taarifa za malipo zinathibitishwa. Usilipe tena; angalia hali ya malipo baadaye.",
+          });
+        }
+
+        const initialStatus = normalizeSettloStatus(result.state);
+        if (initialStatus === "success") {
+          await syncPaymentStatus(admin, payment, {
+            status: initialStatus,
+            provider_reference: providerId,
+          });
+        } else {
+          await admin
+            .from("gochati_payments")
+            .update({ status: initialStatus, provider_reference: providerId })
+            .eq("id", payment.id);
+        }
+
+        return send(res, 200, {
+          reference,
+          payment_ref: typeof result.ref === "string" ? result.ref : null,
+          payment_status: initialStatus,
+          message: responseData?.message || "Ombi la malipo limetumwa kupitia SettloPay.",
+        });
       }
 
       if (provider === "noripesa") {
@@ -581,8 +715,8 @@ export default async function handler(req: any, res: any) {
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            "X-Public-Key": dalipayPublicKey,
-            "X-Secret-Key": dalipaySecretKey,
+            "X-Public-Key": dalipayPublicKey!,
+            "X-Secret-Key": dalipaySecretKey!,
           },
           body: JSON.stringify({
             account_number: phone,
@@ -636,8 +770,8 @@ export default async function handler(req: any, res: any) {
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            "X-API-KEY": apiKey,
-            "X-API-SECRET": apiSecret,
+            "X-API-KEY": apiKey!,
+            "X-API-SECRET": apiSecret!,
             "Idempotency-Key": reference,
           },
           body: JSON.stringify({
@@ -727,7 +861,7 @@ export default async function handler(req: any, res: any) {
         await admin
           .from("gochati_payments")
           .select(
-            "id,user_id,amount,status,order_id,provider_reference,purpose,currency,provider"
+            "id,user_id,amount,status,order_id,provider_reference,purpose,currency,phone,provider"
           )
           .eq("order_id", reference)
           .maybeSingle();
@@ -754,9 +888,105 @@ export default async function handler(req: any, res: any) {
       if (
         (payment.provider === "splashpay" && (!apiKey || !apiSecret)) ||
         (payment.provider === "dalipay" && (!dalipayPublicKey || !dalipaySecretKey)) ||
-        (payment.provider === "noripesa" && !noripesaApiKey)
+        (payment.provider === "noripesa" && !noripesaApiKey) ||
+        (payment.provider === "settlopay" && !settloPaySecretKey)
       ) {
         return send(res, 503, { message: "Huduma ya uthibitishaji wa malipo haijawekwa sawa." });
+      }
+
+      if (payment.provider === "settlopay") {
+        const providerId = payment.provider_reference;
+        const hasProviderId = isSettloPaymentId(providerId);
+        if (!hasProviderId && !payment.phone) {
+          return send(res, 503, {
+            message: "Namba ya SettloPay ya kufuatilia malipo haijapatikana bado. Usitume ombi jingine.",
+          });
+        }
+
+        let response: Response;
+        try {
+          response = hasProviderId
+            ? await fetch(
+                `https://api.settlopay.co.tz/v1/payments/${encodeURIComponent(providerId)}`,
+                {
+                  headers: {
+                    Authorization: `Bearer ${settloPaySecretKey}`,
+                    Accept: "application/json",
+                    "Settlo-Version": "2026-04-29",
+                  },
+                },
+              )
+            : await fetch("https://api.settlopay.co.tz/v1/payments", {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${settloPaySecretKey}`,
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                  "Settlo-Version": "2026-04-29",
+                  "Idempotency-Key": reference,
+                },
+                body: JSON.stringify({
+                  amount: { value: Number(payment.amount), currency: "TZS" },
+                  method: "mobile_money",
+                  method_data: {
+                    phone: String(payment.phone).startsWith("+")
+                      ? payment.phone
+                      : `+${String(payment.phone).replace(/\D/g, "")}`,
+                  },
+                  fee_bearer: "MERCHANT",
+                  merchant_reference: reference,
+                  statement_descriptor: "GOCHATI",
+                  description: `Gochati ${payment.purpose} payment`,
+                }),
+              });
+        } catch (error) {
+          console.error("SettloPay status lookup could not be completed", error);
+          return send(res, 502, {
+            message: "Hali ya malipo haijapatikana. Jaribu kuangalia tena baadaye.",
+          });
+        }
+
+        const responseData: any = await response.json().catch(() => ({}));
+        const result = responseData?.data || responseData;
+
+        if (!response.ok) {
+          console.error("SettloPay status lookup returned an error", response.status, responseData?.code);
+          if (!hasProviderId && (response.status === 409 || response.status === 503)) {
+            return send(res, 200, {
+              payment_status: "processing",
+              reference,
+              message: "Ombi bado linachakatwa. Usilipe tena; angalia hali ya malipo baadaye.",
+            });
+          }
+          return send(res, 502, {
+            message: "Hali ya malipo haijapatikana. Jaribu kuangalia tena baadaye.",
+          });
+        }
+
+        const resolvedProviderId = hasProviderId
+          ? providerId
+          : isSettloPaymentId(result?.id)
+            ? result.id
+            : null;
+        if (
+          !resolvedProviderId ||
+          !matchesSettloPayment(result, payment, resolvedProviderId, reference)
+        ) {
+          console.error("SettloPay status did not match the saved payment", response.status);
+          return send(res, 409, {
+            message: "Taarifa za malipo hazijalingana na ombi hili. Wasiliana na msaada kabla ya kujaribu tena.",
+          });
+        }
+
+        const paymentStatus = await syncPaymentStatus(admin, payment, {
+          status: normalizeSettloStatus(result.state),
+          provider_reference: resolvedProviderId,
+        });
+        return send(res, 200, {
+          payment_status: paymentStatus,
+          reference,
+          payment_ref: typeof result.ref === "string" ? result.ref : null,
+        });
       }
 
       if (payment.provider === "noripesa") {
@@ -811,8 +1041,8 @@ export default async function handler(req: any, res: any) {
             method: "GET",
             headers: {
               Accept: "application/json",
-              "X-Public-Key": dalipayPublicKey,
-              "X-Secret-Key": dalipaySecretKey,
+              "X-Public-Key": dalipayPublicKey!,
+              "X-Secret-Key": dalipaySecretKey!,
             },
           }
         );
@@ -855,8 +1085,8 @@ export default async function handler(req: any, res: any) {
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            "X-API-KEY": apiKey,
-            "X-API-SECRET": apiSecret,
+            "X-API-KEY": apiKey!,
+            "X-API-SECRET": apiSecret!,
           },
           body: JSON.stringify({ reference }),
         }

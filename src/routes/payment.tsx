@@ -133,6 +133,7 @@ function UpgradePaymentPage({
   const [paid, setPaid] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [reference, setReference] = useState("");
+  const [providerReference, setProviderReference] = useState("");
   const [pushAlert, setPushAlert] = useState<"warning" | "blocked" | null>(null);
   const [pushBlocked, setPushBlocked] = useState(false);
 
@@ -417,6 +418,7 @@ function UpgradePaymentPage({
 
     setBusy(true);
     setNotice("");
+    setProviderReference("");
 
     try {
       const normalized = phone
@@ -470,6 +472,9 @@ function UpgradePaymentPage({
       }
 
       setReference(data.reference);
+      if (typeof data.payment_ref === "string") {
+        setProviderReference(data.payment_ref);
+      }
 
       setNotice(
         "Ombi limetumwa kwenye simu yako. Thibitisha malipo kwenye simu; tunakagua hali ya malipo..."
@@ -617,6 +622,11 @@ function UpgradePaymentPage({
             <p className="auth-message" role="status">
               {notice}
             </p>
+            {providerReference && (
+              <p className="auth-message" role="note">
+                Reference ya SettloPay: <strong>{providerReference}</strong> · GOCHATI
+              </p>
+            )}
           </>
         )}
       </section>

@@ -390,7 +390,7 @@ export default async function handler(req: Request, res: Response) {
       const provider = body.payload?.active_provider;
       if (
         body.operation !== "update" ||
-        (provider !== "splashpay" && provider !== "dalipay" && provider !== "noripesa")
+        (provider !== "splashpay" && provider !== "dalipay" && provider !== "noripesa" && provider !== "settlopay")
       ) {
         return sendError(res, 400, "Chagua provider sahihi ya malipo.");
       }

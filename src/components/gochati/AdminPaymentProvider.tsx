@@ -11,14 +11,15 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 
-type PaymentProvider = "splashpay" | "dalipay" | "noripesa";
+type PaymentProvider = "splashpay" | "dalipay" | "noripesa" | "settlopay";
 
-const PROVIDERS: PaymentProvider[] = ["splashpay", "dalipay", "noripesa"];
+const PROVIDERS: PaymentProvider[] = ["splashpay", "dalipay", "noripesa", "settlopay"];
 
 const PROVIDER_LABELS: Record<PaymentProvider, string> = {
   splashpay: "SplashPay",
   dalipay: "Dalipay",
   noripesa: "Noripesa",
+  settlopay: "SettloPay",
 };
 
 export function AdminPaymentProvider() {
@@ -107,9 +108,11 @@ export function AdminPaymentProvider() {
               {pending ? `Badilisha provider kuwa ${PROVIDER_LABELS[pending]}?` : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {pending
-                ? `Malipo mapya yote yatatumwa kupitia ${PROVIDER_LABELS[pending]}. Malipo yaliyoanza awali hayabadilishwi.`
-                : ""}
+              {pending === "settlopay"
+                ? "SettloPay haina sandbox. Malipo yote yatatumwa kwa mtandao halisi na yanaweza kutoza fedha halisi. Thibitisha kuwa akaunti na ufunguo wa SettloPay viko tayari kabla ya kuendelea."
+                : pending
+                  ? `Malipo mapya yote yatatumwa kupitia ${PROVIDER_LABELS[pending]}. Malipo yaliyoanza awali hayabadilishwi.`
+                  : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
