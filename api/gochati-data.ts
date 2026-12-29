@@ -388,7 +388,10 @@ export default async function handler(req: Request, res: Response) {
         return res.status(200).json({ data });
       }
       const provider = body.payload?.active_provider;
-      if (body.operation !== "update" || (provider !== "splashpay" && provider !== "dalipay")) {
+      if (
+        body.operation !== "update" ||
+        (provider !== "splashpay" && provider !== "dalipay" && provider !== "noripesa")
+      ) {
         return sendError(res, 400, "Chagua provider sahihi ya malipo.");
       }
       const { data, error } = await adminClient

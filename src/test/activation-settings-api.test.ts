@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ admin: true, from: vi.fn(), update: vi.fn(), enabled: true }));
+const mocks = vi.hoisted(() => ({
+  admin: true,
+  from: vi.fn(),
+  update: vi.fn(),
+  enabled: true,
+  provider: "splashpay",
+}));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
@@ -14,7 +20,9 @@ vi.mock("@supabase/supabase-js", () => ({
               : null
             : table === "gochati_users"
               ? { account_status: "pending", activation_paid: false }
-              : { enabled: mocks.enabled },
+              : table === "gochati_payment_provider_settings"
+                ? { active_provider: mocks.provider }
+                : { enabled: mocks.enabled },
         error: null,
       });
       const query = {
@@ -23,9 +31,10 @@ vi.mock("@supabase/supabase-js", () => ({
         limit: () => query,
         maybeSingle: async () => result(),
         single: async () => result(),
-        update: (payload: { enabled: boolean }) => {
+        update: (payload: { enabled?: boolean; active_provider?: string }) => {
           mocks.update(payload);
-          mocks.enabled = payload.enabled;
+          if (typeof payload.enabled === "boolean") mocks.enabled = payload.enabled;
+          if (payload.active_provider) mocks.provider = payload.active_provider;
           return query;
         },
       };
@@ -44,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.admin = true;
   mocks.enabled = true;
+  mocks.provider = "splashpay";
 });
 async function invoke(body: unknown, authorization = "Bearer test") {
   let status = 200;
@@ -106,6 +116,36 @@ it("validates booleans and restricts persisted fields", async () => {
   expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("activation_paid");
 });
 
+it("allows admins to switch payment provider to Noripesa", async () => {
+  const result = await invoke({
+    table: "gochati_payment_provider_settings",
+    operation: "update",
+    payload: { active_provider: "noripesa" },
+  });
+  expect(result).toEqual({ status: 200, value: { data: { active_provider: "noripesa" } } });
+  expect(mocks.update).toHaveBeenCalledWith(
+    expect.objectContaining({ active_provider: "noripesa", updated_by: "user-1" }),
+  );
+});
+it("rejects unsupported payment providers", async () => {
+  const result = await invoke({
+    table: "gochati_payment_provider_settings",
+    operation: "update",
+    payload: { active_provider: "unknown-provider" },
+  });
+  expect(result.status).toBe(400);
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+it("forbids non-admins from changing the payment provider", async () => {
+  mocks.admin = false;
+  const result = await invoke({
+    table: "gochati_payment_provider_settings",
+    operation: "update",
+    payload: { active_provider: "noripesa" },
+  });
+  expect(result.status).toBe(403);
+  expect(mocks.update).not.toHaveBeenCalled();
+});
 it("returns the effective policy without changing raw payment or account state", async () => {
   mocks.enabled = false;
   const result = await invoke({ table: "gochati_users", operation: "select", one: true });
