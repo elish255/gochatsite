@@ -294,7 +294,7 @@ it("routes SettloPay pushes through the live API and returns its generated refer
       amount: { value: 49500, currency: "TZS" },
       method: "mobile_money",
       method_data: { phone: "+255712345678" },
-      merchant_reference: expect.stringMatching(/^GOCHATI-[0-9a-f-]{36}$/),
+      merchant_reference: expect.stringMatching(/^INV-[0-9a-f-]{36}$/),
       statement_descriptor: "GOCHATI",
       description: "Gochati vip payment",
     }),

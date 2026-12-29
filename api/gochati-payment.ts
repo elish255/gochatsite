@@ -484,7 +484,7 @@ export default async function handler(req: any, res: any) {
         });
       }
 
-      const reference = `${provider === "settlopay" ? "GOCHATI" : "INV"}-${randomUUID()}`;
+      const reference = `INV-${randomUUID()}`;
 
       const { data: payment, error: insertError } =
         await admin
