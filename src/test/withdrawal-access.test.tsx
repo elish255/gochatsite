@@ -15,7 +15,15 @@ const mocks = vi.hoisted(() => {
   return {
     vipProfile,
     profile: { ...vipProfile } as Record<string, unknown>,
-    history: [] as any[],
+    history: [] as Array<{
+      id: string;
+      amount: number;
+      fee?: number;
+      net_amount?: number;
+      phone?: string;
+      status: string;
+      created_at: string;
+    }>,
     rpc: vi.fn(),
     navigate: vi.fn(),
   };
@@ -27,7 +35,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/integrations/supabase/platform", () => ({
   platform: {
-    auth: { getUser: async () => ({ data: { user: { id: "current-user" } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: "current-user" } } }),
+      getSession: async () => ({ data: { session: { user: { id: "current-user" } } } }),
+    },
     rpc: (name: string, args: unknown) => mocks.rpc(name, args),
     from: () => ({
       select: () => ({
@@ -62,6 +73,13 @@ describe("Withdrawal account access", () => {
     await renderWithdrawal(profile);
     fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Akaunti yako haijawezeshwa.");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("requires a mobile network before submitting a withdrawal", async () => {
+    await renderWithdrawal();
+    fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Chagua mtandao wa namba ya simu.");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
@@ -116,13 +134,17 @@ describe("Withdrawal account access", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("allows an active account without an activation payment to request withdrawal without the dialog", async () => {
+  it("sends the selected network with a valid withdrawal request", async () => {
     mocks.rpc.mockResolvedValue({ data: "withdrawal-id", error: null });
     await renderWithdrawal({ activation_paid: false });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Mtandao wa simu"), { target: { value: "vodacom" } });
     fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
     await waitFor(() =>
-      expect(mocks.rpc).toHaveBeenCalledWith("gochati_request_withdrawal", expect.any(Object)),
+      expect(mocks.rpc).toHaveBeenCalledWith("gochati_request_withdrawal", {
+        p_amount: 100000,
+        p_phone: "0712345678",
+        p_network: "vodacom",
+      }),
     );
   });
 
@@ -170,6 +192,7 @@ describe("Withdrawal account access", () => {
     });
     await renderWithdrawal();
     fireEvent.change(screen.getByLabelText("Kiasi (TZS)"), { target: { value: "500000" } });
+    fireEvent.change(screen.getByLabelText("Mtandao wa simu"), { target: { value: "vodacom" } });
     fireEvent.click(screen.getByRole("button", { name: "Withdrawal" }));
     expect(await screen.findByText("Pending", { selector: "article p" })).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent("Pending");

@@ -19,6 +19,7 @@ import { AdminHomeMedia } from "@/components/gochati/AdminHomeMedia";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { platform } from "@/integrations/supabase/platform";
+import { getWithdrawalNetworkLabel } from "@/lib/withdrawal-network";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -225,7 +226,7 @@ function AdminPage() {
           .limit(1000),
         platform
           .from("gochati_withdrawals")
-          .select("id,user_id,username,amount,status,created_at,phone")
+          .select("id,user_id,username,amount,status,created_at,phone,network")
           .order("created_at", { ascending: false })
           .limit(1000),
       ]);
@@ -1591,7 +1592,8 @@ function AdminPage() {
                       <article className="card-soft p-4" key={w.id}>
                         <p>
                           Username: {w.username ? `@${w.username}` : w.full_name || "Haipatikani"} · TZS{" "}
-                          {Number(w.amount).toLocaleString()} · {w.phone}
+                          {Number(w.amount).toLocaleString()} · {w.phone} ·{" "}
+                          {getWithdrawalNetworkLabel(w.network)}
                         </p>
                         <p>
                           Makato: TZS {Number(w.fee || 0).toLocaleString()} · Baada ya makato: TZS{" "}

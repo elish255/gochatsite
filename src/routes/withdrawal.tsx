@@ -4,6 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { platform } from "@/integrations/supabase/platform";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  getWithdrawalNetworkLabel,
+  WITHDRAWAL_NETWORKS,
+  type WithdrawalNetwork,
+} from "@/lib/withdrawal-network";
 
 export const Route = createFileRoute("/withdrawal")({
   component: WithdrawalPage,
@@ -28,6 +33,7 @@ type WithdrawalRecord = {
   fee?: number | string | null;
   net_amount?: number | string | null;
   phone: string;
+  network?: string | null;
   status: string;
   created_at: string;
 };
@@ -91,6 +97,7 @@ function WithdrawalPage() {
   const [balance, setBalance] = useState(0);
   const [amount, setAmount] = useState("100000");
   const [phone, setPhone] = useState("");
+  const [network, setNetwork] = useState<WithdrawalNetwork | "">("");
   const [history, setHistory] = useState<WithdrawalRecord[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [account, setAccount] = useState<WithdrawalAccount | null>(null);
@@ -131,19 +138,24 @@ function WithdrawalPage() {
       return;
     }
 
-    const [profile, withdrawals] = await withTimeout(Promise.all([
-      platform
-        .from("gochati_users")
-        .select("balance, phone, account_status, activation_paid, is_premium, is_vip, vip_tax_paid, vip_amount_override, withdrawals_enabled")
-        .eq("id", user.id)
-        .single(),
+    const [profile, withdrawals] = await withTimeout(
+      Promise.all([
+        platform
+          .from("gochati_users")
+          .select(
+            "balance, phone, account_status, activation_paid, is_premium, is_vip, vip_tax_paid, vip_amount_override, withdrawals_enabled",
+          )
+          .eq("id", user.id)
+          .single(),
 
-      platform
-        .from("gochati_withdrawals")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-    ]), 15000);
+        platform
+          .from("gochati_withdrawals")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+      ]),
+      15000,
+    );
 
     if (profile.error || withdrawals.error) {
       setNotice(
@@ -254,12 +266,18 @@ function WithdrawalPage() {
       return;
     }
 
+    if (!network) {
+      setNotice("Chagua mtandao wa namba ya simu.");
+      return;
+    }
+
     setBusy(true);
 
     try {
       const { data: withdrawalId, error } = await platform.rpc("gochati_request_withdrawal", {
         p_amount: value,
         p_phone: phone.trim(),
+        p_network: network,
       });
 
       if (error) {
@@ -283,6 +301,7 @@ function WithdrawalPage() {
       setReceipt({
         id: String(withdrawalId),
         phone: phone.trim(),
+        network,
         amount: value,
         fee,
         net_amount: net,
@@ -319,9 +338,7 @@ function WithdrawalPage() {
           <p className="mt-2">{isVip ? "VIP" : isPremium ? "Premium" : "Normal"}</p>
         </div>
 
-        <p className="mt-3 text-sm text-muted-foreground">
-          Kiasi kisizidi salio lako.
-        </p>
+        <p className="mt-3 text-sm text-muted-foreground">Kiasi kisizidi salio lako.</p>
 
         <label className="auth-field">
           <span>Kiasi (TZS)</span>
@@ -359,6 +376,24 @@ function WithdrawalPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
+          </div>
+        </label>
+
+        <label className="auth-field">
+          <span>Mtandao wa namba ya simu</span>
+          <div className="auth-input">
+            <select
+              aria-label="Mtandao wa simu"
+              value={network}
+              onChange={(event) => setNetwork(event.target.value as WithdrawalNetwork | "")}
+            >
+              <option value="">Chagua mtandao</option>
+              {WITHDRAWAL_NETWORKS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
         </label>
 
@@ -414,6 +449,8 @@ function WithdrawalPage() {
               </p>
 
               <p>{new Date(item.created_at).toLocaleString()}</p>
+
+              <p>Mtandao: {getWithdrawalNetworkLabel(item.network)}</p>
 
               <p>Makato (20%): TZS {Number(item.fee || 0).toLocaleString()}</p>
 
@@ -498,6 +535,11 @@ function WithdrawalPage() {
             <div className="flex justify-between gap-3">
               <dt>Sent To</dt>
               <dd className="font-bold">{receipt?.phone}</dd>
+            </div>
+
+            <div className="flex justify-between gap-3">
+              <dt>Mtandao</dt>
+              <dd>{getWithdrawalNetworkLabel(receipt?.network)}</dd>
             </div>
 
             <div className="flex justify-between gap-3">
